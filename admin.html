@@ -26,6 +26,18 @@ input:focus { border-color:#00f0ff; }
 </style>
 </head>
 <body>
+<script>
+  const ADMIN_PASS = "23072545"; // เปลี่ยนรหัสผ่านตรงนี้ได้ตามต้องการ
+  if (sessionStorage.getItem("neon_admin_unlocked") !== "true") {
+    const inputPass = prompt("🔒 กรุณาใส่รหัสผ่านสำหรับผู้ดูแลระบบ (Admin):");
+    if (inputPass === ADMIN_PASS) {
+      sessionStorage.setItem("neon_admin_unlocked", "true");
+    } else {
+      alert("รหัสผ่านไม่ถูกต้อง!");
+      window.location.href = "index.html";
+    }
+  }
+</script>
 <div class="wrap">
   <div class="head">
     <div>

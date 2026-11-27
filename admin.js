@@ -214,5 +214,120 @@ async function createCustomerFolder() {
     onSelectEventDrawer();
   }
 }
-
 async function startWatchingFolder() {
+  if (!('showDirectoryPicker' in window)) {
+    return alert('กรุณาใช้ Google Chrome หรือ Edge บนคอมพิวเตอร์ครับ');
+  }
+  try {
+    dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    document.getElementById('watchStatus').textContent = `สถานะ: 🟢 กำลังเฝ้าดูโฟลเดอร์ "${dirHandle.name}"`;
+    document.getElementById('watchStatus').style.color = '#10b981';
+    log(`เริ่มเฝ้าดูโฟลเดอร์: ${dirHandle.name}`);
+    setInterval(scanFolderForNewPhotos, 2000);
+  } catch (err) {
+    log('ยกเลิกการเลือกโฟลเดอร์');
+  }
+}
+
+async function scanFolderForNewPhotos() {
+  if (!dirHandle || !accessToken || !currentCustomerFolderId) return;
+  for await (const entry of dirHandle.values()) {
+    if (entry.kind === 'file' && !processedFiles.has(entry.name) && /\.(jpg|jpeg|png)$/i.test(entry.name)) {
+      processedFiles.add(entry.name);
+      const file = await entry.getFile();
+      uploadOriginalFile(file, entry.name, currentCustomerFolderId, currentCustomerName);
+    }
+  }
+}
+
+async function uploadOriginalFile(file, fileName, targetFolderId, albumTag) {
+  log(`⬆️ กำลังอัปโหลด: ${fileName}...`);
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name: fileName, parents: [targetFolderId] })], { type: 'application/json' }));
+  form.append('file', file);
+  try {
+    const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + accessToken },
+      body: form
+    });
+    const data = await res.json();
+    if (data.id) {
+      log(`✅ อัปโหลดสำเร็จ: ${fileName} -> [${albumTag}]`);
+      pendingCleanup.push({ fileName, albumTag });
+    } else {
+      processedFiles.delete(fileName);
+    }
+  } catch (e) {
+    processedFiles.delete(fileName);
+  }
+}
+
+async function executeAutoCleanup(albumTag) {
+  if (!dirHandle) return;
+  const targets = pendingCleanup.filter(item => item.albumTag === albumTag);
+  for (const item of targets) {
+    try {
+      await dirHandle.removeEntry(item.fileName);
+      log(`🧹 ลบไฟล์ในเครื่องแล้ว: ${item.fileName}`);
+    } catch (e) {}
+  }
+  pendingCleanup = pendingCleanup.filter(item => item.albumTag !== albumTag);
+}
+
+function addQrVault() {
+  const title = document.getElementById('vaultName').value.trim();
+  const file = document.getElementById('vaultFile').files[0];
+  if (!title || !file) return alert('กรุณาใส่ชื่อและเลือกรูป QR Code ครับ');
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const vault = JSON.parse(localStorage.getItem('neon_qr_vault') || '[]');
+    vault.push({ title, img: e.target.result });
+    localStorage.setItem('neon_qr_vault', JSON.stringify(vault));
+    document.getElementById('vaultName').value = '';
+    renderVault();
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderVault() {
+  const kw = document.getElementById('vaultSearch').value.toLowerCase();
+  const vault = JSON.parse(localStorage.getItem('neon_qr_vault') || '[]');
+  const list = document.getElementById('vaultList');
+  list.innerHTML = '';
+  vault.filter(v => v.title.toLowerCase().includes(kw)).forEach((item, idx) => {
+    list.innerHTML += `<div class="vault-item"><img src="${item.img}" style="width:110px; height:110px; object-fit:contain; background:#fff; padding:4px; border-radius:6px;"><div style="font-size:12px; font-weight:bold; margin-top:6px;">${item.title}</div><button onclick="deleteVault(${idx})" style="background:none; border:none; color:#ef4444; font-size:11px; cursor:pointer;">ลบ</button></div>`;
+  });
+}
+
+function deleteVault(idx) {
+  const vault = JSON.parse(localStorage.getItem('neon_qr_vault') || '[]');
+  vault.splice(idx, 1);
+  localStorage.setItem('neon_qr_vault', JSON.stringify(vault));
+  renderVault();
+}
+
+function saveLogo() {
+  const file = document.getElementById('logoInput').files[0];
+  if (!file) return alert('กรุณาเลือกไฟล์รูปโลโก้ก่อนครับ');
+  const reader = new FileReader();
+  reader.onload = (e) => { localStorage.setItem('neon_custom_logo', e.target.result); alert('อัปเดตโลโก้เรียบร้อย!'); };
+  reader.readAsDataURL(file);
+}
+
+function clearLogo() {
+  localStorage.removeItem('neon_custom_logo');
+  alert('ล้างโลโก้แล้ว');
+}
+
+function savePortfolioFolder() {
+  localStorage.setItem('neon_portfolio_folder_id', document.getElementById('portfolioFolderInput').value.trim());
+  alert('บันทึกเรียบร้อย!');
+}
+
+function toggleSystemStatus(closed) {
+  const msg = document.getElementById('statusMsgInput').value.trim();
+  localStorage.setItem('neon_system_closed', closed ? 'true' : 'false');
+  if (msg) localStorage.setItem('neon_system_msg', msg);
+  alert(closed ? 'เปิดป้ายปิดระบบแล้ว' : 'เปิดเว็บปกติแล้ว');
+}

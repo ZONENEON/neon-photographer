@@ -321,8 +321,12 @@ function clearLogo() {
 }
 
 function savePortfolioFolder() {
-  localStorage.setItem('neon_portfolio_folder_id', document.getElementById('portfolioFolderInput').value.trim());
-  alert('บันทึกเรียบร้อย!');
+  let val = document.getElementById('portfolioFolderInput').value.trim();
+  const match = val.match(/folders\/([a-zA-Z0-9_-]+)/);
+  if (match) val = match[1];
+  localStorage.setItem('neon_portfolio_folder_id', val);
+  document.getElementById('portfolioFolderInput').value = val;
+  alert('บันทึก Folder ID ผลงานเรียบร้อย: ' + val);
 }
 
 function toggleSystemStatus(closed) {

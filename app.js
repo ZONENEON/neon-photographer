@@ -93,23 +93,36 @@ async function fetchPortfolioSlides() {
   } catch (e) {}
 }
 
+let activeSlideLayer = 'A';
+
 function showNextSlide() {
   if (portfolioBatch.length === 0) return;
   if (slideIndex >= portfolioBatch.length) {
-    // ครบ 20 รูปแล้ว สุ่มดึงชุดใหม่จาก Drive ทันที
     fetchPortfolioSlides();
     return;
   }
+
   const file = portfolioBatch[slideIndex];
-  const imgEl = document.getElementById('heroSlideImg');
-  imgEl.style.opacity = '0';
-  setTimeout(() => {
-    imgEl.src = 'https://lh3.' + 'googleusercontent.com' + '/d/' + file.id + '=w1200';
-    imgEl.classList.remove('hidden');
-    imgEl.style.opacity = '1';
-  }, 300);
+  const nextUrl = 'https://lh3.' + 'googleusercontent.com' + '/d/' + file.id + '=w1200';
+  
+  const currentImg = document.getElementById(activeSlideLayer === 'A' ? 'heroSlideA' : 'heroSlideB');
+  const nextImg = document.getElementById(activeSlideLayer === 'A' ? 'heroSlideB' : 'heroSlideA');
+
+  // โหลดภาพใหม่รอไว้ล่วงหน้าจนเสร็จสมบูรณ์ก่อนค่อยเฟด (แก้ปัญหากระพริบ)
+  const preloader = new Image();
+  preloader.onload = () => {
+    nextImg.src = nextUrl;
+    nextImg.style.zIndex = '2';      // ดันภาพใหม่ขึ้นมาอยู่ชั้นบน
+    currentImg.style.zIndex = '1';   // ลดภาพเก่าลงไปอยู่ชั้นล่าง
+    nextImg.style.opacity = '1';     // ค่อยๆ เฟดภาพใหม่ให้ชัดขึ้น
+    currentImg.style.opacity = '0';  // ค่อยๆ เฟดภาพเก่าให้จางลง
+    activeSlideLayer = (activeSlideLayer === 'A') ? 'B' : 'A';
+  };
+  preloader.src = nextUrl;
+
   slideIndex++;
 }
+
 setInterval(showNextSlide, 4500);
 
 let selectedEventId = '';

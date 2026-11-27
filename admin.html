@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard | NEON PHOTOGRAPHER</title>
+<style>
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:'Segoe UI',sans-serif; background:#09090b; color:#f8fafc; padding:20px; }
+.wrap { max-width:860px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
+.head { display:flex; justify-content:space-between; align-items:center; padding-bottom:14px; border-bottom:1px solid #27272a; flex-wrap:wrap; gap:10px; }
+.card { background:#121216; border:1px solid #27272a; border-radius:12px; padding:20px; }
+h2 { font-size:16px; color:#00f0ff; margin-bottom:12px; }
+.row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
+input[type="text"] { flex:1; min-width:200px; padding:10px 12px; border-radius:8px; border:1px solid #27272a; background:#09090b; color:#fff; outline:none; }
+input:focus { border-color:#00f0ff; }
+.btn { padding:10px 16px; border-radius:8px; border:none; background:#00f0ff; color:#09090b; font-weight:bold; cursor:pointer; font-size:13px; }
+.btn-out { padding:8px 14px; border-radius:8px; border:1px solid #27272a; background:transparent; color:#f8fafc; cursor:pointer; text-decoration:none; font-size:13px; }
+.btn-red { background:#ef4444; color:#fff; }
+.btn-green { background:#10b981; color:#09090b; }
+.qr-box { margin-top:12px; padding:16px; border:1px dashed #00f0ff; border-radius:10px; text-align:center; background:#09090b; }
+.log-box { background:#09090b; border:1px solid #27272a; border-radius:8px; padding:10px; height:130px; overflow-y:auto; font-size:12px; color:#94a3b8; font-family:monospace; }
+.vault-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; margin-top:10px; }
+.vault-item { border:1px solid #27272a; background:#09090b; padding:10px; border-radius:8px; text-align:center; }
+.hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1 style="font-size:20px;">⚙️ NEON ADMIN DASHBOARD</h1>
+      <p style="font-size:12px; color:#94a3b8;">ระบบควบคุมการดูดรูป, Google Drive และจัดการหน้าเว็บ</p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" id="authBtn" class="btn" onclick="connectGoogleDrive()">🔗 เชื่อมต่อ Google Drive</button>
+      <a href="index.html" class="btn-out">← หน้าเว็บหลัก</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>1. จัดการงานอีเวนต์ & สร้างอัลบั้มลูกค้า (Main Google Drive)</h2>
+    <div class="row">
+      <input type="text" id="eventNameInput" placeholder="ชื่อโฟลเดอร์งานหลัก (เช่น งานอีเวนต์_27พย)...">
+      <button type="button" class="btn-out" onclick="createMasterEvent()">สร้างโฟลเดอร์งานหลัก + Master QR</button>
+    </div>
+    <div id="masterQrBox" class="qr-box hidden" style="margin-bottom:14px;">
+      <div style="font-size:12px; color:#10b981; margin-bottom:6px;" id="masterEventTitle"></div>
+      <img id="masterQrImg" src="" style="width:140px; height:140px; background:#fff; padding:6px; border-radius:6px;">
+      <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Master QR ภาพรวมทั้งงาน</div>
+    </div>
+    <div class="row" style="margin-top:12px; border-top:1px solid #27272a; padding-top:12px;">
+      <input type="text" id="customerNameInput" placeholder="ชื่อลูกค้าคิวถัดไป (เช่น คุณเอ, โต๊ะ 5)...">
+      <button type="button" class="btn" onclick="createCustomerFolder()">สร้างอัลบั้มลูกค้า & เจน QR</button>
+    </div>
+    <div id="customerQrBox" class="qr-box hidden">
+      <div style="font-size:13px; color:#00f0ff; font-weight:bold; margin-bottom:6px;" id="activeCustomerTitle"></div>
+      <img id="customerQrImg" src="" style="width:170px; height:170px; background:#fff; padding:6px; border-radius:6px;">
+      <div style="font-size:11px; color:#94a3b8; margin-top:6px;">QR เฉพาะตัวลูกค้าคนนี้</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. ระบบดูดรูปอัตโนมัติ (Camera -> Google Drive)</h2>
+    <div class="row">
+      <button type="button" class="btn btn-green" onclick="startWatchingFolder()">📂 เลือกโฟลเดอร์ที่กล้องส่งรูปเข้าเครื่อง</button>
+      <label style="font-size:12px; color:#94a3b8; display:flex; align-items:center; gap:6px;">
+        <input type="checkbox" id="autoDeleteChk" checked> ลบไฟล์สำเนาในเครื่องอัตโนมัติหลังเปลี่ยนคิวครบ 10 นาที
+      </label>
+    </div>
+    <div id="watchStatus" style="font-size:12px; color:#f59e0b; margin-bottom:8px;">สถานะ: ยังไม่ได้เลือกโฟลเดอร์เฝ้าดูไฟล์</div>
+    <div class="log-box" id="uploadLog">[System] พร้อมทำงาน... กรุณากดเชื่อมต่อ Google Drive ด้านบนขวา</div>
+  </div>
+
+  <div class="card">
+    <h2>3. คลังเก็บ QR Code ด่วน</h2>
+    <div class="row">
+      <input type="text" id="vaultName" placeholder="ชื่อ QR (เช่น QR รับเงิน, LINE OA)...">
+      <input type="file" id="vaultFile" accept="image/*" style="color:#94a3b8; font-size:12px;">
+      <button type="button" class="btn" onclick="addQrVault()">เพิ่มเข้าคลัง</button>
+    </div>
+    <input type="text" id="vaultSearch" placeholder="🔍 ค้นหาชื่อ QR ในคลัง..." onkeyup="renderVault()" style="width:100%; margin-bottom:8px;">
+    <div id="vaultList" class="vault-grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>4. ตั้งค่าหน้าเว็บหลัก & แจ้งสถานะปิดระบบ</h2>
+    <div class="row">
+      <input type="file" id="logoInput" accept="image/*" style="color:#94a3b8; font-size:12px;">
+      <button type="button" class="btn" onclick="saveLogo()">อัปเดตโลโก้เว็บ</button>
+      <button type="button" class="btn-out" onclick="clearLogo()">ล้างโลโก้</button>
+    </div>
+    <div class="row">
+      <input type="text" id="portfolioFolderInput" placeholder="วาง Folder ID โฟลเดอร์ผลงานสำหรับสุ่มโชว์หน้าเว็บ...">
+      <button type="button" class="btn" onclick="savePortfolioFolder()">บันทึกโฟลเดอร์ผลงาน</button>
+    </div>
+    <div class="row" style="margin-top:10px; border-top:1px solid #27272a; padding-top:10px;">
+      <input type="text" id="statusMsgInput" placeholder="ข้อความแจ้งปิดระบบ / งานติดค้างหน้าจอ...">
+      <button type="button" class="btn btn-red" onclick="toggleSystemStatus(true)">เปิดป้ายปิดระบบ</button>
+      <button type="button" class="btn-out" onclick="toggleSystemStatus(false)">เปิดเว็บปกติ</button>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

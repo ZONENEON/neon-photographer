@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON PHOTOGRAPHER</title>
+<style>
+:root { --bg:#f1f5f9; --txt:#0f172a; --sub:#475569; --card:rgba(255,255,255,0.88); --bd:#cbd5e1; }
+html.dark { --bg:#09090b; --txt:#f8fafc; --sub:#94a3b8; --card:rgba(18,18,22,0.88); --bd:#27272a; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:'Segoe UI',sans-serif; background:var(--bg); color:var(--txt); min-height:100vh; display:flex; flex-direction:column; transition: background-color 1.2s ease, color 1.2s ease; }
+.nav, .card, .box, .foot, .inp, .btn { transition: background-color 1.2s ease, border-color 1.2s ease, color 1.2s ease; }
+#hexCanvas { position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+.ui { position:relative; z-index:10; }
+.nav { background:var(--card); backdrop-filter:blur(10px); border-bottom:1px solid var(--bd); padding:12px 20px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:30; }
+.logo-box { border:1px dashed var(--sub); padding:6px 14px; border-radius:6px; font-size:12px; color:var(--sub); letter-spacing:2px; }
+.switch-wrap { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--sub); }
+.neon-switch { width:68px; height:32px; border-radius:99px; border:1px solid rgba(0,240,255,0.6); background:var(--bg); cursor:pointer; display:flex; align-items:center; justify-content:space-between; padding:0 7px; }
+.neon-switch svg { width:16px; height:16px; transition:0.3s; pointer-events:none; }
+.icon-off { fill:none; stroke:#00f0ff; stroke-width:1.8; opacity:0.5; }
+.icon-on { fill:#00f0ff; stroke:#00f0ff; stroke-width:1.8; filter:drop-shadow(0 0 6px #00f0ff); opacity:1; }
+.wrap { max-width:960px; width:100%; margin:0 auto; padding:24px 16px; display:flex; flex-direction:column; gap:20px; flex-grow:1; }
+.card { background:var(--card); backdrop-filter:blur(10px); border:1px solid var(--bd); border-radius:14px; padding:22px; }
+.hero { height:320px; position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; background:linear-gradient(135deg,rgba(0,240,255,0.08),rgba(139,92,246,0.08)),var(--card); padding:0; }
+#heroSlideImg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; transition:opacity 0.8s ease; }
+.hero-shade { position:relative; z-index:2; padding:24px; background:linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 70%, transparent 100%); color:#fff; }
+.row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
+.inp { padding:10px 14px; border-radius:8px; border:1px solid var(--bd); background:var(--bg); color:var(--txt); width:100%; max-width:260px; outline:none; }
+.inp:focus { border-color:#00f0ff; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+.box { border:1px solid var(--bd); background:var(--bg); padding:14px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; text-decoration:none; color:var(--txt); }
+.box:hover { border-color:#00f0ff; }
+.contact-box { flex-direction:column; text-align:center; justify-content:center; gap:4px; }
+.btn { padding:8px 14px; border-radius:6px; background:var(--txt); color:var(--bg); font-size:12px; font-weight:bold; border:none; cursor:pointer; text-decoration:none; }
+.foot { text-align:center; padding:20px; font-size:12px; color:var(--sub); border-top:1px solid var(--bd); background:var(--card); }
+.modal { position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:50; display:flex; align-items:center; justify-content:center; padding:16px; }
+.modal-box { background:var(--bg); border:1px solid #00f0ff; border-radius:14px; padding:24px; max-width:400px; width:100%; text-align:center; }
+.hidden { display:none !important; }
+/* ระบบสไลด์แนวนอนสำหรับรายการอัลบั้มลูกค้า (สูงคงที่ ไม่ทำให้หน้าเว็บยาว) */
+.album-slider-wrap { position: relative; }
+.album-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 1fr); /* แสดงคงที่ 2 แถว */
+  grid-auto-columns: calc(33.333% - 8px); /* จอคอมแสดง 3 คอลัมน์ (รวม 6 อัลบั้มต่อหน้า) */
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding-bottom: 8px;
+}
+.album-track::-webkit-scrollbar { height: 6px; }
+.album-track::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.35); border-radius: 99px; }
+.album-track .box { scroll-snap-align: start; }
+@media (max-width: 768px) {
+  .album-track { grid-auto-columns: calc(50% - 6px); } /* จอมือถือแสดง 2 คอลัมน์ (4 อัลบั้มต่อหน้า) */
+}
+@media (max-width: 480px) {
+  .album-track { grid-auto-columns: 100%; } /* จอเล็กมากแสดง 1 คอลัมน์ (2 อัลบั้มต่อหน้า) */
+}
+/* แถบปุ่มเลือกชื่องาน 1 บรรทัด (ไม่ขึ้นบรรทัดใหม่ เลื่อนซ้าย-ขวาได้) */
+.event-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.event-scroll-track {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scroll-behavior: smooth;
+  padding-bottom: 4px;
+  scrollbar-width: none; /* ซ่อนแถบสกรอลล์ใน Firefox */
+}
+.event-scroll-track::-webkit-scrollbar {
+  display: none; /* ซ่อนแถบสกรอลล์ใน Chrome/Safari ให้ดูคลีน */
+}
+.event-scroll-track .btn {
+  flex-shrink: 0; /* ป้องกันปุ่มโดนบีบให้ตัวหนังสือซ้อนกัน */
+}
+
+.event-bar-wrap { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow: hidden; }
+.event-scroll-track { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; white-space: nowrap; scroll-behavior: smooth; scrollbar-width: none; }
+.event-scroll-track::-webkit-scrollbar { display: none; }
+.event-scroll-track .btn { flex-shrink: 0; }
+
+
+</style>
+</head>
+<body>
+<canvas id="hexCanvas"></canvas>
+
+<div id="statusModal" class="modal hidden">
+  <div class="modal-box">
+    <h3 style="margin-bottom:8px;">⚠️ แจ้งเตือนสถานะระบบ</h3>
+    <p id="statusMsgDisplay" style="font-size:13px; color:var(--sub); margin-bottom:16px;">ขณะนี้ระบบส่งรูปปิดให้บริการชั่วคราว กรุณาติดต่อช่างภาพโดยตรง</p>
+    <div style="display:flex; gap:10px; justify-content:center; margin-bottom:12px;">
+      <a href="https://line.me" target="_blank" class="btn">ทัก LINE</a>
+      <a href="tel:0938604105" class="btn">โทรติดต่อ</a>
+    </div>
+    <button type="button" onclick="document.getElementById('statusModal').classList.add('hidden')" style="background:none; border:none; color:var(--sub); font-size:12px; text-decoration:underline; cursor:pointer;">ปิดหน้าต่างนี้</button>
+  </div>
+</div>
+
+<div class="nav ui">
+  <div>
+    <img id="navLogoImg" src="" alt="Logo" class="hidden" style="height:36px;">
+    <div id="navLogoPlaceholder" class="logo-box">[ LOGO SPACE ]</div>
+  </div>
+  <div class="switch-wrap">
+    <span id="themeText">Dark Mode</span>
+    <button type="button" class="neon-switch" onclick="toggleTheme()">
+      <svg id="sunIcon" class="icon-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      <svg id="moonIcon" class="icon-on" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="wrap ui">
+  <div class="card hero">
+    <img id="heroSlideImg" src="" alt="" class="hidden">
+    <div class="hero-shade">
+      <h1 style="font-size:26px; margin-bottom:4px;">NEON PHOTOGRAPHER</h1>
+      <p style="font-size:13px; color:#cbd5e1;">บริการถ่ายภาพและระบบส่งไฟล์ด่วนหน้างาน</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <h2 style="font-size:18px;">ค้นหาอัลบั้มรับรูปภาพ</h2>
+        <p style="font-size:12px; color:var(--sub);">พิมพ์ชื่อหรือเลขคิวของคุณเพื่อเปิดดูและดาวน์โหลดรูปถ่าย</p>
+      </div>
+      <input type="text" id="albumSearchInput" class="inp" placeholder="🔍 พิมพ์ชื่อ หรือ เลขคิว (เช่น 01)..." onkeyup="filterAlbums()">
+    </div>
+    <div class="grid" id="albumListContainer">
+      <div style="font-size:13px; color:var(--sub);">กำลังโหลดรายการอัลบั้ม...</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:16px; margin-bottom:12px;">ช่องทางติดต่อ & แจ้งปัญหาการใช้งาน</h2>
+    <div class="grid">
+      <a href="https://line.me" target="_blank" class="box contact-box">
+        <strong>LINE</strong>
+        <span style="font-size:12px; color:var(--sub);">non50842</span>
+      </a>
+      <a href="https://facebook.com" target="_blank" class="box contact-box">
+        <strong>Facebook</strong>
+        <span style="font-size:12px; color:var(--sub);">NEON PHOTOGRAPHER</span>
+      </a>
+      <a href="https://instagram.com" target="_blank" class="box contact-box">
+        <strong>Instagram</strong>
+        <span style="font-size:12px; color:var(--sub);">NEON PHOTOGRAPHER</span>
+      </a>
+      <a href="tel:0938604105" class="box contact-box">
+        <strong>โทร / แจ้งปัญหา</strong>
+        <span style="font-size:12px; color:var(--sub);">0938604105</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="foot ui">
+  <div>© 2026 NEON PHOTOGRAPHER. All rights reserved.</div>
+  <button type="button" onclick="window.open('admin' + '.html', '_blank')" style="background:none; border:none; color:#00f0ff; margin-top:8px; font-weight:bold; cursor:pointer; font-size:12px;">⚙️ เข้าสู่ระบบหลังบ้าน (Admin)</button>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

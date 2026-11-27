@@ -12,13 +12,14 @@ body { font-family:'Segoe UI',sans-serif; background:#09090b; color:#f8fafc; pad
 .card { background:#121216; border:1px solid #27272a; border-radius:12px; padding:20px; }
 h2 { font-size:16px; color:#00f0ff; margin-bottom:12px; }
 .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
-input[type="text"] { flex:1; min-width:200px; padding:10px 12px; border-radius:8px; border:1px solid #27272a; background:#09090b; color:#fff; outline:none; }
-input:focus { border-color:#00f0ff; }
+input[type="text"], select { flex:1; min-width:200px; padding:10px 12px; border-radius:8px; border:1px solid #27272a; background:#09090b; color:#fff; outline:none; font-size:13px; }
+input:focus, select:focus { border-color:#00f0ff; }
 .btn { padding:10px 16px; border-radius:8px; border:none; background:#00f0ff; color:#09090b; font-weight:bold; cursor:pointer; font-size:13px; }
 .btn-out { padding:8px 14px; border-radius:8px; border:1px solid #27272a; background:transparent; color:#f8fafc; cursor:pointer; text-decoration:none; font-size:13px; }
 .btn-red { background:#ef4444; color:#fff; }
 .btn-green { background:#10b981; color:#09090b; }
 .qr-box { margin-top:12px; padding:16px; border:1px dashed #00f0ff; border-radius:10px; text-align:center; background:#09090b; }
+.drawer-box { background:#09090b; border:1px solid #27272a; border-radius:10px; padding:14px; margin-bottom:14px; }
 .log-box { background:#09090b; border:1px solid #27272a; border-radius:8px; padding:10px; height:130px; overflow-y:auto; font-size:12px; color:#94a3b8; font-family:monospace; }
 .vault-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; margin-top:10px; }
 .vault-item { border:1px solid #27272a; background:#09090b; padding:10px; border-radius:8px; text-align:center; }
@@ -26,18 +27,6 @@ input:focus { border-color:#00f0ff; }
 </style>
 </head>
 <body>
-<script>
-  const ADMIN_PASS = "23072545"; // เปลี่ยนรหัสผ่านตรงนี้ได้ตามต้องการ
-  if (sessionStorage.getItem("neon_admin_unlocked") !== "true") {
-    const inputPass = prompt("🔒 กรุณาใส่รหัสผ่านสำหรับผู้ดูแลระบบ (Admin):");
-    if (inputPass === ADMIN_PASS) {
-      sessionStorage.setItem("neon_admin_unlocked", "true");
-    } else {
-      alert("รหัสผ่านไม่ถูกต้อง!");
-      window.location.href = "index.html";
-    }
-  }
-</script>
 <div class="wrap">
   <div class="head">
     <div>
@@ -50,17 +39,39 @@ input:focus { border-color:#00f0ff; }
     </div>
   </div>
 
+  <!-- 1. จัดการงานอีเวนต์ & ลิ้นชักรีเช็คย้อนหลัง -->
   <div class="card">
-    <h2>1. จัดการงานอีเวนต์ & สร้างอัลบั้มลูกค้า (Main Google Drive)</h2>
+    <h2>1. จัดการงานอีเวนต์ & อัลบั้มลูกค้า (Google Drive)</h2>
+
+    <!-- ลิ้นชักดึงงานและลูกค้าเดิมจาก Drive -->
+    <div class="drawer-box">
+      <div style="font-size:12px; color:#00f0ff; font-weight:bold; margin-bottom:8px;">📂 ลิ้นชักเลือกงาน / ลูกค้าเดิม (รีเช็คย้อนหลัง / ถ่ายเพิ่ม / เปิด QR ซ้ำ)</div>
+      <div class="row">
+        <select id="eventDrawerSelect" onchange="onSelectEventDrawer()">
+          <option value="">-- กดเชื่อมต่อ Drive ด้านบนเพื่อโหลดรายชื่องาน --</option>
+        </select>
+        <button type="button" class="btn-out" onclick="loadEventsIntoDrawer()">🔄 รีเฟรชงาน</button>
+      </div>
+      <div id="customerDrawerRow" class="row hidden" style="margin-top:8px;">
+        <select id="customerDrawerSelect">
+          <option value="">-- เลือกชื่อลูกค้าในงานนี้ --</option>
+        </select>
+        <button type="button" class="btn btn-green" onclick="confirmSelectOldCustomer()">✅ ยืนยันเลือกอัลบั้มนี้</button>
+      </div>
+    </div>
+
+    <!-- สร้างงานหลักใหม่ -->
     <div class="row">
-      <input type="text" id="eventNameInput" placeholder="ชื่อโฟลเดอร์งานหลัก (เช่น งานอีเวนต์_27พย)...">
-      <button type="button" class="btn-out" onclick="createMasterEvent()">สร้างโฟลเดอร์งานหลัก + Master QR</button>
+      <input type="text" id="eventNameInput" placeholder="สร้างโฟลเดอร์งานหลักใหม่ (เช่น งานอีเวนต์_27พย)...">
+      <button type="button" class="btn-out" onclick="createMasterEvent()">+ สร้างงานหลักใหม่</button>
     </div>
     <div id="masterQrBox" class="qr-box hidden" style="margin-bottom:14px;">
       <div style="font-size:12px; color:#10b981; margin-bottom:6px;" id="masterEventTitle"></div>
       <img id="masterQrImg" src="" style="width:140px; height:140px; background:#fff; padding:6px; border-radius:6px;">
       <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Master QR ภาพรวมทั้งงาน</div>
     </div>
+
+    <!-- สร้างลูกค้าคิวถัดไป -->
     <div class="row" style="margin-top:12px; border-top:1px solid #27272a; padding-top:12px;">
       <input type="text" id="customerNameInput" placeholder="ชื่อลูกค้าคิวถัดไป (เช่น คุณเอ, โต๊ะ 5)...">
       <button type="button" class="btn" onclick="createCustomerFolder()">สร้างอัลบั้มลูกค้า & เจน QR</button>
@@ -68,12 +79,13 @@ input:focus { border-color:#00f0ff; }
     <div id="customerQrBox" class="qr-box hidden">
       <div style="font-size:13px; color:#00f0ff; font-weight:bold; margin-bottom:6px;" id="activeCustomerTitle"></div>
       <img id="customerQrImg" src="" style="width:170px; height:170px; background:#fff; padding:6px; border-radius:6px;">
-      <div style="font-size:11px; color:#94a3b8; margin-top:6px;">QR เฉพาะตัวลูกค้าคนนี้</div>
+      <div style="font-size:11px; color:#94a3b8; margin-top:6px;">QR เฉพาะตัวลูกค้าคนนี้ (รูปที่ถ่ายใหม่จะเข้าโฟลเดอร์นี้ทันที)</div>
     </div>
   </div>
 
+  <!-- 2. ระบบดูดรูปอัตโนมัติ -->
   <div class="card">
-    <h2>2. ระบบดูดรูปอัตโนมัติ (Camera -> Google Drive)</h2>
+    <h2>2. ระบบดูดรูปอัตโนมัติ (Sony A5100 -> Google Drive)</h2>
     <div class="row">
       <button type="button" class="btn btn-green" onclick="startWatchingFolder()">📂 เลือกโฟลเดอร์ที่กล้องส่งรูปเข้าเครื่อง</button>
       <label style="font-size:12px; color:#94a3b8; display:flex; align-items:center; gap:6px;">
@@ -84,6 +96,7 @@ input:focus { border-color:#00f0ff; }
     <div class="log-box" id="uploadLog">[System] พร้อมทำงาน... กรุณากดเชื่อมต่อ Google Drive ด้านบนขวา</div>
   </div>
 
+  <!-- 3. คลังเก็บ QR Code ด่วน -->
   <div class="card">
     <h2>3. คลังเก็บ QR Code ด่วน</h2>
     <div class="row">
@@ -95,6 +108,7 @@ input:focus { border-color:#00f0ff; }
     <div id="vaultList" class="vault-grid"></div>
   </div>
 
+  <!-- 4. ตั้งค่าหน้าเว็บหลัก -->
   <div class="card">
     <h2>4. ตั้งค่าหน้าเว็บหลัก & แจ้งสถานะปิดระบบ</h2>
     <div class="row">

@@ -30,7 +30,7 @@ function log(msg) {
 
 function initGoogleAuth() {
   if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
-    alert('กำลังดาวน์โหลดระบบล็อกอินของ Google กรุณารอ 3 วินาทีแล้วกดปุ่มใหม่อีกครั้งครับ');
+    alert('กำลังโหลดระบบ Google กรุณารอ 3 วินาทีแล้วกดปุ่มใหม่อีกครั้งครับ');
     return false;
   }
   if (!tokenClient) {

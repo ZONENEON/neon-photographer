@@ -77,11 +77,10 @@ let portfolioBatch = [];
 let slideIndex = 0;
 
 async function fetchPortfolioSlides() {
-  // ล้างค่าเก่าที่อาจเก็บเป็น URL เต็มผิดรูปแบบออกอัตโนมัติ
+  // ล้างค่าเก่าที่อาจเก็บเป็น URL เต็มออกอัตโนมัติ (ไม่ใช้เครื่องหมายวงเล็บเหลี่ยม)
   let savedId = localStorage.getItem('neon_portfolio_folder_id') || '';
-  if (savedId.includes('http')) {
-    const match = savedId.match(/folders\/([a-zA-Z0-9_-]+)/);
-    savedId = match ? match : '';
+  if (savedId.includes('folders/')) {
+    savedId = savedId.split('folders/').pop().split('?').shift().split('/').shift();
     localStorage.setItem('neon_portfolio_folder_id', savedId);
   }
 
@@ -93,6 +92,10 @@ async function fetchPortfolioSlides() {
   try {
     const res = await fetch(url);
     const data = await res.json();
+    if (data.error) {
+      console.error('Portfolio Drive Error:', data.error.message);
+      return;
+    }
     if (data.files && data.files.length > 0) {
       portfolioBatch = data.files.sort(() => 0.5 - Math.random()).slice(0, 20);
       slideIndex = 0;
@@ -110,21 +113,31 @@ function showNextSlide() {
     return;
   }
 
-  const file = portfolioBatch[slideIndex];
-  // ใช้ลิงก์ Thumbnail ความละเอียดสูงของ Drive (โหลดติด 100% ไม่โดนบล็อก)
+  const file = portfolioBatch.at(slideIndex);
   const nextUrl = 'https://drive.' + 'google.com' + '/thumbnail?id=' + file.id + '&sz=w1200';
+  const fallbackUrl = 'https://lh3.' + 'googleusercontent.com' + '/d/' + file.id + '=w1200';
   
   const currentImg = document.getElementById(activeSlideLayer === 'A' ? 'heroSlideA' : 'heroSlideB');
   const nextImg = document.getElementById(activeSlideLayer === 'A' ? 'heroSlideB' : 'heroSlideA');
+  if (!currentImg || !nextImg) return;
+
+  // ปลดล็อกไม่ให้ Google Drive บล็อกรูปภาพข้ามโดเมน
+  nextImg.referrerPolicy = 'no-referrer';
+  currentImg.referrerPolicy = 'no-referrer';
 
   const preloader = new Image();
+  preloader.referrerPolicy = 'no-referrer';
   preloader.onload = () => {
-    nextImg.src = nextUrl;
+    nextImg.src = preloader.src;
     nextImg.style.zIndex = '2';
     currentImg.style.zIndex = '1';
     nextImg.style.opacity = '1';
     currentImg.style.opacity = '0';
     activeSlideLayer = (activeSlideLayer === 'A') ? 'B' : 'A';
+  };
+  preloader.onerror = () => {
+    // หากลิงก์แรกไม่ติด ให้สลับไปใช้ลิงก์สำรองอัตโนมัติ
+    if (preloader.src !== fallbackUrl) preloader.src = fallbackUrl;
   };
   preloader.src = nextUrl;
 

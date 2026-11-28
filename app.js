@@ -114,29 +114,44 @@ function showNextSlide() {
   }
 
   const file = portfolioBatch.at(slideIndex);
-  const nextUrl = 'https://drive.' + 'google.com' + '/thumbnail?id=' + file.id + '&sz=w1200';
-  const fallbackUrl = 'https://lh3.' + 'googleusercontent.com' + '/d/' + file.id + '=w1200';
+  const nextUrl = 'https://drive.' + 'google.com' + '/thumbnail?id=' + file.id + '&sz=w1400';
+  const fallbackUrl = 'https://lh3.' + 'googleusercontent.com' + '/d/' + file.id + '=w1400';
   
-  const currentImg = document.getElementById(activeSlideLayer === 'A' ? 'heroSlideA' : 'heroSlideB');
-  const nextImg = document.getElementById(activeSlideLayer === 'A' ? 'heroSlideB' : 'heroSlideA');
+  const isA = (activeSlideLayer === 'A');
+  const currentImg = document.getElementById(isA ? 'heroSlideA' : 'heroSlideB');
+  const nextImg = document.getElementById(isA ? 'heroSlideB' : 'heroSlideA');
+  const currentBlur = document.getElementById(isA ? 'heroBlurA' : 'heroBlurB');
+  const nextBlur = document.getElementById(isA ? 'heroBlurB' : 'heroBlurA');
   if (!currentImg || !nextImg) return;
 
-  // ปลดล็อกไม่ให้ Google Drive บล็อกรูปภาพข้ามโดเมน
   nextImg.referrerPolicy = 'no-referrer';
   currentImg.referrerPolicy = 'no-referrer';
+  nextBlur.referrerPolicy = 'no-referrer';
+  currentBlur.referrerPolicy = 'no-referrer';
 
   const preloader = new Image();
   preloader.referrerPolicy = 'no-referrer';
   preloader.onload = () => {
+    // เช็กสัดส่วนภาพอัตโนมัติ: ถ้ากว้าง >= สูง (แนวนอน) ให้ขยายเต็มกรอบ ถ้าแนวตั้งให้แสดงเต็มใบพร้อมพื้นหลังเบลอ
+    const isLandscape = preloader.naturalWidth >= preloader.naturalHeight;
+    nextImg.classList.toggle('is-landscape', isLandscape);
+
     nextImg.src = preloader.src;
-    nextImg.style.zIndex = '2';
-    currentImg.style.zIndex = '1';
+    nextBlur.src = preloader.src;
+
+    nextBlur.style.zIndex = '1';
+    currentBlur.style.zIndex = '0';
+    nextImg.style.zIndex = '3';
+    currentImg.style.zIndex = '2';
+
+    nextBlur.style.opacity = isLandscape ? '0' : '1';
+    currentBlur.style.opacity = '0';
     nextImg.style.opacity = '1';
     currentImg.style.opacity = '0';
-    activeSlideLayer = (activeSlideLayer === 'A') ? 'B' : 'A';
+
+    activeSlideLayer = isA ? 'B' : 'A';
   };
   preloader.onerror = () => {
-    // หากลิงก์แรกไม่ติด ให้สลับไปใช้ลิงก์สำรองอัตโนมัติ
     if (preloader.src !== fallbackUrl) preloader.src = fallbackUrl;
   };
   preloader.src = nextUrl;

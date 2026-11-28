@@ -21,8 +21,10 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); color:var(--txt)
 .icon-on { fill:#00f0ff; stroke:#00f0ff; stroke-width:1.8; filter:drop-shadow(0 0 6px #00f0ff); opacity:1; }
 .wrap { max-width:960px; width:100%; margin:0 auto; padding:24px 16px; display:flex; flex-direction:column; gap:20px; flex-grow:1; }
 .card { background:var(--card); backdrop-filter:blur(10px); border:1px solid var(--bd); border-radius:14px; padding:22px; }
-.hero { height:320px; position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; background:linear-gradient(135deg,rgba(0,240,255,0.08),rgba(139,92,246,0.08)),var(--card); padding:0; }
-.hero-slide-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:opacity 1.5s ease-in-out; }
+.hero { height:420px; position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; background:linear-gradient(135deg,rgba(0,240,255,0.08),rgba(139,92,246,0.08)),var(--card); padding:0; }
+.hero-blur-bg { position:absolute; inset:-20px; width:calc(100% + 40px); height:calc(100% + 40px); object-fit:cover; filter:blur(24px) brightness(0.55); transition:opacity 1.5s ease-in-out; pointer-events:none; }
+.hero-slide-img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition:opacity 1.5s ease-in-out; filter:drop-shadow(0 8px 24px rgba(0,0,0,0.65)); }
+.hero-slide-img.is-landscape { object-fit:cover; }
 .hero-shade { position:relative; z-index:3; padding:24px; background:linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 70%, transparent 100%); color:#fff; }
 .row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
 .inp { padding:10px 14px; border-radius:8px; border:1px solid var(--bd); background:var(--bg); color:var(--txt); width:100%; max-width:260px; outline:none; }
@@ -121,14 +123,15 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); color:var(--txt)
 
 <div class="wrap ui">
   <div class="card hero">
-    <img id="heroSlideA" class="hero-slide-img" style="z-index:1; opacity:0;" alt="">
-    <img id="heroSlideB" class="hero-slide-img" style="z-index:1; opacity:0;" alt="">
+    <img id="heroBlurA" class="hero-blur-bg" style="z-index:1; opacity:0;" alt="">
+    <img id="heroBlurB" class="hero-blur-bg" style="z-index:1; opacity:0;" alt="">
+    <img id="heroSlideA" class="hero-slide-img" style="z-index:2; opacity:0;" alt="">
+    <img id="heroSlideB" class="hero-slide-img" style="z-index:2; opacity:0;" alt="">
     <div class="hero-shade">
       <h1 style="font-size:26px; margin-bottom:4px;">NEON PHOTOGRAPHER</h1>
       <p style="font-size:13px; color:#cbd5e1;">บริการถ่ายภาพและระบบส่งไฟล์ด่วนหน้างาน</p>
     </div>
   </div>
-
   <div class="card">
     <div class="row">
       <div>

@@ -77,15 +77,23 @@ let portfolioBatch = [];
 let slideIndex = 0;
 
 async function fetchPortfolioSlides() {
-  const folderId = localStorage.getItem('neon_portfolio_folder_id');
+  // ล้างค่าเก่าที่อาจเก็บเป็น URL เต็มผิดรูปแบบออกอัตโนมัติ
+  let savedId = localStorage.getItem('neon_portfolio_folder_id') || '';
+  if (savedId.includes('http')) {
+    const match = savedId.match(/folders\/([a-zA-Z0-9_-]+)/);
+    savedId = match ? match : '';
+    localStorage.setItem('neon_portfolio_folder_id', savedId);
+  }
+
+  const folderId = savedId || ((typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.portfolioFolderId : '');
   if (!folderId || typeof SITE_CONFIG === 'undefined') return;
+
   const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed = false`);
   const url = `${G_DRIVE_API}?q=${q}&fields=files(id,name)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`;
   try {
     const res = await fetch(url);
     const data = await res.json();
     if (data.files && data.files.length > 0) {
-      // สุ่มลำดับและตัดมาแค่ 20 รูป (ล้างแคชชุดเก่าอัตโนมัติ)
       portfolioBatch = data.files.sort(() => 0.5 - Math.random()).slice(0, 20);
       slideIndex = 0;
       showNextSlide();
@@ -103,19 +111,19 @@ function showNextSlide() {
   }
 
   const file = portfolioBatch[slideIndex];
-  const nextUrl = 'https://lh3.' + 'googleusercontent.com' + '/d/' + file.id + '=w1200';
+  // ใช้ลิงก์ Thumbnail ความละเอียดสูงของ Drive (โหลดติด 100% ไม่โดนบล็อก)
+  const nextUrl = 'https://drive.' + 'google.com' + '/thumbnail?id=' + file.id + '&sz=w1200';
   
   const currentImg = document.getElementById(activeSlideLayer === 'A' ? 'heroSlideA' : 'heroSlideB');
   const nextImg = document.getElementById(activeSlideLayer === 'A' ? 'heroSlideB' : 'heroSlideA');
 
-  // โหลดภาพใหม่รอไว้ล่วงหน้าจนเสร็จสมบูรณ์ก่อนค่อยเฟด (แก้ปัญหากระพริบ)
   const preloader = new Image();
   preloader.onload = () => {
     nextImg.src = nextUrl;
-    nextImg.style.zIndex = '2';      // ดันภาพใหม่ขึ้นมาอยู่ชั้นบน
-    currentImg.style.zIndex = '1';   // ลดภาพเก่าลงไปอยู่ชั้นล่าง
-    nextImg.style.opacity = '1';     // ค่อยๆ เฟดภาพใหม่ให้ชัดขึ้น
-    currentImg.style.opacity = '0';  // ค่อยๆ เฟดภาพเก่าให้จางลง
+    nextImg.style.zIndex = '2';
+    currentImg.style.zIndex = '1';
+    nextImg.style.opacity = '1';
+    currentImg.style.opacity = '0';
     activeSlideLayer = (activeSlideLayer === 'A') ? 'B' : 'A';
   };
   preloader.src = nextUrl;

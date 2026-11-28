@@ -67,7 +67,7 @@ function initGoogleAuth() {
 }
 
 window.onload = () => {
-  renderVault();
+  loadQrVaultFromDrive();
   setTimeout(initGoogleAuth, 1500);
 };
 
@@ -278,21 +278,70 @@ async function executeAutoCleanup(albumTag) {
   pendingCleanup = pendingCleanup.filter(item => item.albumTag !== albumTag);
 }
 
-function addQrVault() {
-  const title = document.getElementById('vaultName').value.trim();
-  const file = document.getElementById('vaultFile').files[0];
-  if (!title || !file) return alert('กรุณาใส่ชื่อและเลือกรูป QR Code ครับ');
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    const vault = JSON.parse(localStorage.getItem('neon_qr_vault') || '[]');
-    vault.push({ title, img: e.target.result });
-    localStorage.setItem('neon_qr_vault', JSON.stringify(vault));
-    document.getElementById('vaultName').value = '';
-    document.getElementById('vaultFile').value = '';
-    openVaultIndex = -1;
+let driveQrVaultList = [];
+
+// ดึงรายชื่อและรูป QR Code (รองรับ .svg, .png, .jpg) จากโฟลเดอร์ NEON_QR_VAULT บน Drive อัตโนมัติ
+async function loadQrVaultFromDrive() {
+  const vaultId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.qrVaultFolderId : '';
+  const listEl = document.getElementById('vaultList');
+  if (!vaultId) return;
+
+  listEl.innerHTML = `<div style="font-size:12px; color:#94a3b8;">กำลังโหลดรายการ QR Code จาก Drive...</div>`;
+  const q = encodeURIComponent(`'${vaultId}' in parents and (mimeType contains 'image/' or name contains '.svg') and trashed = false`);
+  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name,mimeType)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`;
+
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    driveQrVaultList = (data.files || []).map(f => ({
+      id: f.id,
+      // ตัดนามสกุลไฟล์ (.svg, .png, .jpg) ออกจากชื่ออัตโนมัติ
+      title: f.name.replace(/\.(svg|png|jpg|jpeg|webp)$/i, ''),
+      img: 'https://drive.' + 'google.com' + '/thumbnail?id=' + f.id + '&sz=w600'
+    }));
     renderVault();
-  };
-  reader.readAsDataURL(file);
+  } catch (e) {
+    listEl.innerHTML = `<div style="font-size:12px; color:#ef4444;">โหลดคลัง QR ไม่สำเร็จ กรุณาเช็กการเชื่อมต่อ</div>`;
+  }
+}
+
+// อัปโหลดรูป QR Code ใหม่จากหน้าเว็บ Admin ขึ้นโฟลเดอร์ NEON_QR_VAULT บน Drive โดยตรง
+async function addQrVault() {
+  if (!accessToken) return alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนอัปโหลด QR ครับ');
+  const title = document.getElementById('vaultName').value.trim();
+  const file = document.getElementById('vaultFile').files.at(0);
+  if (!title || !file) return alert('กรุณาใส่ชื่อและเลือกรูป QR Code ครับ');
+
+  const vaultId = SITE_CONFIG.googleDrive.qrVaultFolderId;
+  const ext = file.name.split('.').pop() || 'png';
+  const uploadName = `${title}.${ext}`;
+
+  log(`⬆️ กำลังเพิ่ม QR "${title}" ขึ้น Google Drive...`);
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name: uploadName, parents: [vaultId] })], { type: 'application/json' }));
+  form.append('file', file);
+
+  try {
+    const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', {
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form
+    });
+    const data = await res.json();
+    if (data.id) {
+      // เปิดสิทธิ์ Public ให้ไฟล์ใหม่เพื่อให้ทุกเครื่องโหลดภาพได้ทันที
+      await fetch(G_API + '/drive/v3/files/' + data.id + '/permissions', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'reader', type: 'anyone' })
+      });
+      document.getElementById('vaultName').value = '';
+      document.getElementById('vaultFile').value = '';
+      openVaultIndex = -1;
+      log(`✅ เพิ่ม QR "${title}" เรียบร้อย (ซิงก์ทุกเครื่องแล้ว)`);
+      loadQrVaultFromDrive();
+    }
+  } catch (e) {
+    alert('อัปโหลด QR ไม่สำเร็จ กรุณาลองใหม่');
+  }
 }
 
 function toggleVaultItem(idx) {
@@ -302,10 +351,15 @@ function toggleVaultItem(idx) {
 
 function renderVault() {
   const kw = document.getElementById('vaultSearch').value.toLowerCase();
-  const vault = JSON.parse(localStorage.getItem('neon_qr_vault') || '[]');
   const list = document.getElementById('vaultList');
   list.innerHTML = '';
-  vault.forEach((item, idx) => {
+
+  if (driveQrVaultList.length === 0) {
+    list.innerHTML = `<div style="font-size:12px; color:#94a3b8;">ยังไม่มีรูป QR Code ในโฟลเดอร์ NEON_QR_VAULT</div>`;
+    return;
+  }
+
+  driveQrVaultList.forEach((item, idx) => {
     if (!item.title.toLowerCase().includes(kw)) return;
     const isOpen = (openVaultIndex === idx);
     list.innerHTML += `
@@ -315,22 +369,29 @@ function renderVault() {
           <span style="font-size:12px; color:#94a3b8;">${isOpen ? '▲ พับเก็บ' : '▼ กดแสดง QR'}</span>
         </div>
         <div class="vault-body ${isOpen ? '' : 'hidden'}">
-          <img src="${item.img}" style="width:180px; height:180px; object-fit:contain; background:#fff; padding:6px; border-radius:8px;">
+          <img src="${item.img}" referrerpolicy="no-referrer" style="width:200px; height:200px; object-fit:contain; background:#fff; padding:8px; border-radius:8px;">
           <div style="margin-top:10px;">
-            <button type="button" onclick="deleteVault(${idx})" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR นี้ออกจากคลัง</button>
+            <button type="button" onclick="deleteVault('${item.id}', '${item.title}')" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR นี้ออกจาก Drive</button>
           </div>
         </div>
       </div>`;
   });
 }
 
-function deleteVault(idx) {
-  if (!confirm('ต้องการลบ QR Code นี้ออกจากคลังใช่ไหมครับ?')) return;
-  const vault = JSON.parse(localStorage.getItem('neon_qr_vault') || '[]');
-  vault.splice(idx, 1);
-  localStorage.setItem('neon_qr_vault', JSON.stringify(vault));
-  if (openVaultIndex === idx) openVaultIndex = -1;
-  renderVault();
+async function deleteVault(fileId, title) {
+  if (!accessToken) return alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนลบไฟล์ครับ');
+  if (!confirm(`ต้องการลบ QR "${title}" ออกจาก Google Drive ใช่ไหมครับ?`)) return;
+  try {
+    await fetch(G_API + '/drive/v3/files/' + fileId, {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + accessToken }
+    });
+    openVaultIndex = -1;
+    log(`🗑️ ลบ QR "${title}" เรียบร้อยแล้ว`);
+    loadQrVaultFromDrive();
+  } catch (e) {
+    alert('ลบไฟล์ไม่สำเร็จ');
+  }
 }
 
 function saveLogo() {

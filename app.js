@@ -132,9 +132,8 @@ function showNextSlide() {
   const preloader = new Image();
   preloader.referrerPolicy = 'no-referrer';
   preloader.onload = () => {
-    // เช็กสัดส่วนภาพอัตโนมัติ: ถ้ากว้าง >= สูง (แนวนอน) ให้ขยายเต็มกรอบ ถ้าแนวตั้งให้แสดงเต็มใบพร้อมพื้นหลังเบลอ
-    const isLandscape = preloader.naturalWidth >= preloader.naturalHeight;
-    nextImg.classList.toggle('is-landscape', isLandscape);
+    // บังคับแสดงภาพเต็มใบ 100% ทุกภาพ (ไม่ซูมตัดขอบทั้งแนวนอนและแนวตั้ง)
+    nextImg.classList.remove('is-landscape');
 
     nextImg.src = preloader.src;
     nextBlur.src = preloader.src;
@@ -144,13 +143,15 @@ function showNextSlide() {
     nextImg.style.zIndex = '3';
     currentImg.style.zIndex = '2';
 
-    nextBlur.style.opacity = isLandscape ? '0' : '1';
+    // เปิดพื้นหลังเบลอซ้อนด้านหลังให้เต็มกรอบสวยงามทุกภาพ
+    nextBlur.style.opacity = '1';
     currentBlur.style.opacity = '0';
     nextImg.style.opacity = '1';
     currentImg.style.opacity = '0';
 
     activeSlideLayer = isA ? 'B' : 'A';
   };
+
   preloader.onerror = () => {
     if (preloader.src !== fallbackUrl) preloader.src = fallbackUrl;
   };

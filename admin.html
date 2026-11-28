@@ -18,11 +18,17 @@ input:focus, select:focus { border-color:#00f0ff; }
 .btn-out { padding:8px 14px; border-radius:8px; border:1px solid #27272a; background:transparent; color:#f8fafc; cursor:pointer; text-decoration:none; font-size:13px; }
 .btn-red { background:#ef4444; color:#fff; }
 .btn-green { background:#10b981; color:#09090b; }
-.qr-box { margin-top:12px; padding:16px; border:1px dashed #00f0ff; border-radius:10px; text-align:center; background:#09090b; }
+.qr-drawer { margin-top:10px; border:1px solid #27272a; border-radius:10px; background:#09090b; overflow:hidden; }
+.qr-drawer-head { width:100%; padding:12px 14px; background:#18181f; border:none; color:#f8fafc; font-size:13px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; cursor:pointer; text-align:left; }
+.qr-drawer-head:hover { background:#20202a; }
+.qr-drawer-body { padding:16px; text-align:center; border-top:1px dashed #27272a; }
 .drawer-box { background:#09090b; border:1px solid #27272a; border-radius:10px; padding:14px; margin-bottom:14px; }
 .log-box { background:#09090b; border:1px solid #27272a; border-radius:8px; padding:10px; height:130px; overflow-y:auto; font-size:12px; color:#94a3b8; font-family:monospace; }
-.vault-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; margin-top:10px; }
-.vault-item { border:1px solid #27272a; background:#09090b; padding:10px; border-radius:8px; text-align:center; }
+.vault-list { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+.vault-drawer { border:1px solid #27272a; background:#09090b; border-radius:8px; overflow:hidden; }
+.vault-head { padding:10px 14px; background:#18181f; display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-size:13px; font-weight:bold; }
+.vault-head:hover { border-color:#00f0ff; color:#00f0ff; }
+.vault-body { padding:14px; text-align:center; border-top:1px dashed #27272a; }
 .hidden { display:none !important; }
 </style>
 </head>
@@ -65,10 +71,17 @@ input:focus, select:focus { border-color:#00f0ff; }
       <input type="text" id="eventNameInput" placeholder="สร้างโฟลเดอร์งานหลักใหม่ (เช่น งานอีเวนต์_27พย)...">
       <button type="button" class="btn-out" onclick="createMasterEvent()">+ สร้างงานหลักใหม่</button>
     </div>
-    <div id="masterQrBox" class="qr-box hidden" style="margin-bottom:14px;">
-      <div style="font-size:12px; color:#10b981; margin-bottom:6px;" id="masterEventTitle"></div>
-      <img id="masterQrImg" src="" style="width:140px; height:140px; background:#fff; padding:6px; border-radius:6px;">
-      <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Master QR ภาพรวมทั้งงาน</div>
+
+    <!-- ลิ้นชัก Master QR งานหลัก (พับเก็บได้) -->
+    <div id="masterQrBox" class="qr-drawer hidden" style="margin-bottom:14px;">
+      <button type="button" class="qr-drawer-head" onclick="toggleQrDrawer('masterQrBody', 'masterQrArrow')">
+        <span style="color:#10b981;" id="masterEventTitle">งานหลัก: -</span>
+        <span id="masterQrArrow" style="font-size:12px; color:#94a3b8;">▼ กดเพื่อแสดง QR งานหลัก</span>
+      </button>
+      <div id="masterQrBody" class="qr-drawer-body hidden">
+        <img id="masterQrImg" src="" style="width:160px; height:160px; background:#fff; padding:6px; border-radius:6px;">
+        <div style="font-size:11px; color:#94a3b8; margin-top:6px;">Master QR ภาพรวมทั้งงาน (กดแถบด้านบนเพื่อพับเก็บ)</div>
+      </div>
     </div>
 
     <!-- สร้างลูกค้าคิวถัดไป -->
@@ -76,10 +89,17 @@ input:focus, select:focus { border-color:#00f0ff; }
       <input type="text" id="customerNameInput" placeholder="ชื่อลูกค้าคิวถัดไป (เช่น คุณเอ, โต๊ะ 5)...">
       <button type="button" class="btn" onclick="createCustomerFolder()">สร้างอัลบั้มลูกค้า & เจน QR</button>
     </div>
-    <div id="customerQrBox" class="qr-box hidden">
-      <div style="font-size:13px; color:#00f0ff; font-weight:bold; margin-bottom:6px;" id="activeCustomerTitle"></div>
-      <img id="customerQrImg" src="" style="width:170px; height:170px; background:#fff; padding:6px; border-radius:6px;">
-      <div style="font-size:11px; color:#94a3b8; margin-top:6px;">QR เฉพาะตัวลูกค้าคนนี้ (รูปที่ถ่ายใหม่จะเข้าโฟลเดอร์นี้ทันที)</div>
+
+    <!-- ลิ้นชัก QR ลูกค้าปัจจุบัน (พับเก็บได้) -->
+    <div id="customerQrBox" class="qr-drawer hidden">
+      <button type="button" class="qr-drawer-head" onclick="toggleQrDrawer('customerQrBody', 'customerQrArrow')">
+        <span style="color:#00f0ff;" id="activeCustomerTitle">อัลบั้มปัจจุบัน: -</span>
+        <span id="customerQrArrow" style="font-size:12px; color:#94a3b8;">▲ กดเพื่อพับเก็บ QR</span>
+      </button>
+      <div id="customerQrBody" class="qr-drawer-body">
+        <img id="customerQrImg" src="" style="width:180px; height:180px; background:#fff; padding:6px; border-radius:6px;">
+        <div style="font-size:11px; color:#94a3b8; margin-top:6px;">QR เฉพาะตัวลูกค้าคนนี้ (กดแถบด้านบนเพื่อพับเก็บกันสแกนผิด)</div>
+      </div>
     </div>
   </div>
 
@@ -96,16 +116,16 @@ input:focus, select:focus { border-color:#00f0ff; }
     <div class="log-box" id="uploadLog">[System] พร้อมทำงาน... กรุณากดเชื่อมต่อ Google Drive ด้านบนขวา</div>
   </div>
 
-  <!-- 3. คลังเก็บ QR Code ด่วน -->
+  <!-- 3. คลังเก็บ QR Code ด่วน (แบบลิ้นชักกดกางทีละอัน) -->
   <div class="card">
-    <h2>3. คลังเก็บ QR Code ด่วน</h2>
+    <h2>3. คลังเก็บ QR Code ด่วน (กดชื่อเพื่อกาง QR / กดซ้ำเพื่อพับเก็บ)</h2>
     <div class="row">
       <input type="text" id="vaultName" placeholder="ชื่อ QR (เช่น QR รับเงิน, LINE OA)...">
       <input type="file" id="vaultFile" accept="image/*" style="color:#94a3b8; font-size:12px;">
       <button type="button" class="btn" onclick="addQrVault()">เพิ่มเข้าคลัง</button>
     </div>
     <input type="text" id="vaultSearch" placeholder="🔍 ค้นหาชื่อ QR ในคลัง..." onkeyup="renderVault()" style="width:100%; margin-bottom:8px;">
-    <div id="vaultList" class="vault-grid"></div>
+    <div id="vaultList" class="vault-list"></div>
   </div>
 
   <!-- 4. ตั้งค่าหน้าเว็บหลัก -->

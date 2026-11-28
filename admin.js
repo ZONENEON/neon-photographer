@@ -8,6 +8,7 @@ let queueNumber = parseInt(localStorage.getItem('neon_queue_num') || '1');
 let dirHandle = null;
 let processedFiles = new Set();
 let pendingCleanup = [];
+let openVaultIndex = -1;
 
 const G_API = 'https://www.' + 'googleapis.com';
 
@@ -15,6 +16,20 @@ function log(msg) {
   const box = document.getElementById('uploadLog');
   box.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
   box.scrollTop = box.scrollHeight;
+}
+
+function toggleQrDrawer(bodyId, arrowId, forceOpen = null) {
+  const body = document.getElementById(bodyId);
+  const arrow = document.getElementById(arrowId);
+  const isCurrentlyHidden = body.classList.contains('hidden');
+  const shouldOpen = (forceOpen !== null) ? forceOpen : isCurrentlyHidden;
+  if (shouldOpen) {
+    body.classList.remove('hidden');
+    arrow.textContent = '▲ กดเพื่อพับเก็บ QR';
+  } else {
+    body.classList.add('hidden');
+    arrow.textContent = '▼ กดเพื่อแสดง QR';
+  }
 }
 
 (function loadGoogleScript() {
@@ -62,7 +77,6 @@ function connectGoogleDrive() {
   }
 }
 
-// โหลดรายชื่องานอีเวนต์ทั้งหมดจากโฟลเดอร์แม่มาใส่ลิ้นชักที่ 1
 async function loadEventsIntoDrawer() {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
   if (!rootId) return;
@@ -84,7 +98,6 @@ async function loadEventsIntoDrawer() {
   } catch (e) {}
 }
 
-// เมื่อเลือกงานในลิ้นชักที่ 1 -> ดึงรายชื่อลูกค้ามาใส่ลิ้นชักที่ 2
 async function onSelectEventDrawer() {
   const sel = document.getElementById('eventDrawerSelect');
   const eventId = sel.value;
@@ -96,13 +109,12 @@ async function onSelectEventDrawer() {
   localStorage.setItem('neon_master_folder_id', masterFolderId);
   localStorage.setItem('neon_master_folder_name', masterFolderName);
 
-  // แสดง Master QR ของงานที่เลือก
   const url = 'https://drive.' + 'google.com' + '/drive/folders/' + masterFolderId;
   document.getElementById('masterEventTitle').textContent = `งานหลักที่เลือก: ${masterFolderName}`;
   document.getElementById('masterQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(url);
   document.getElementById('masterQrBox').classList.remove('hidden');
+  toggleQrDrawer('masterQrBody', 'masterQrArrow', false);
 
-  // ดึงรายชื่อลูกค้าทั้งหมดในงานนี้
   const q = encodeURIComponent(`'${eventId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
   const apiUrl = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`;
   try {
@@ -117,7 +129,6 @@ async function onSelectEventDrawer() {
       opt.textContent = c.name;
       custSel.appendChild(opt);
     });
-    // อัปเดตเลขคิวถัดไปให้ต่อจากคนล่าสุดในงานนี้อัตโนมัติ
     queueNumber = files.length + 1;
     localStorage.setItem('neon_queue_num', queueNumber);
     custRow.classList.remove('hidden');
@@ -125,18 +136,18 @@ async function onSelectEventDrawer() {
   } catch (e) {}
 }
 
-// กดยืนยันเลือกลูกค้าเดิมจากลิ้นชักที่ 2 -> เปิด QR ซ้ำ + ตั้งค่าดูดรูปเข้าโฟลเดอร์นี้
 function confirmSelectOldCustomer() {
   const custSel = document.getElementById('customerDrawerSelect');
   if (!custSel.value) return alert('กรุณาเลือกชื่อลูกค้าจากลิ้นชักก่อนครับ');
-
   currentCustomerFolderId = custSel.value;
   currentCustomerName = custSel.options[custSel.selectedIndex].text;
+  toggleQrDrawer('masterQrBody', 'masterQrArrow', false);
 
   const url = 'https://drive.' + 'google.com' + '/drive/folders/' + currentCustomerFolderId;
-  document.getElementById('activeCustomerTitle').textContent = `อัลบั้มที่เลือก (รีเช็ค/ถ่ายเพิ่ม): ${currentCustomerName}`;
+  document.getElementById('activeCustomerTitle').textContent = `อัลบั้มที่เลือก: ${currentCustomerName}`;
   document.getElementById('customerQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
   document.getElementById('customerQrBox').classList.remove('hidden');
+  toggleQrDrawer('customerQrBody', 'customerQrArrow', true);
   log(`✅ ยืนยันอัลบั้ม "${currentCustomerName}" -> เปิด QR Code และพร้อมรับรูปเข้าโฟลเดอร์นี้แล้ว`);
 }
 
@@ -181,6 +192,7 @@ async function createMasterEvent() {
     document.getElementById('masterEventTitle').textContent = `งานหลักปัจจุบัน: ${name}`;
     document.getElementById('masterQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(url);
     document.getElementById('masterQrBox').classList.remove('hidden');
+    toggleQrDrawer('masterQrBody', 'masterQrArrow', true);
     document.getElementById('eventNameInput').value = '';
     log(`✅ สร้างโฟลเดอร์งานหลักสำเร็จ: ${name}`);
     loadEventsIntoDrawer();
@@ -205,28 +217,28 @@ async function createCustomerFolder() {
     localStorage.setItem('neon_queue_num', queueNumber);
     currentCustomerFolderId = id;
     currentCustomerName = formattedName;
+    toggleQrDrawer('masterQrBody', 'masterQrArrow', false);
+
     const url = 'https://drive.' + 'google.com' + '/drive/folders/' + id;
-    document.getElementById('activeCustomerTitle').textContent = `อัลบั้มปัจจุบัน: ${formattedName} (ในงาน: ${masterFolderName})`;
+    document.getElementById('activeCustomerTitle').textContent = `อัลบั้มปัจจุบัน: ${formattedName}`;
     document.getElementById('customerQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
     document.getElementById('customerQrBox').classList.remove('hidden');
+    toggleQrDrawer('customerQrBody', 'customerQrArrow', true);
     document.getElementById('customerNameInput').value = '';
     log(`✅ พร้อมรับรูปสำหรับ "${formattedName}"`);
     onSelectEventDrawer();
   }
 }
+
 async function startWatchingFolder() {
-  if (!('showDirectoryPicker' in window)) {
-    return alert('กรุณาใช้ Google Chrome หรือ Edge บนคอมพิวเตอร์ครับ');
-  }
+  if (!('showDirectoryPicker' in window)) return alert('กรุณาใช้ Google Chrome หรือ Edge บนคอมพิวเตอร์ครับ');
   try {
     dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
     document.getElementById('watchStatus').textContent = `สถานะ: 🟢 กำลังเฝ้าดูโฟลเดอร์ "${dirHandle.name}"`;
     document.getElementById('watchStatus').style.color = '#10b981';
     log(`เริ่มเฝ้าดูโฟลเดอร์: ${dirHandle.name}`);
     setInterval(scanFolderForNewPhotos, 2000);
-  } catch (err) {
-    log('ยกเลิกการเลือกโฟลเดอร์');
-  }
+  } catch (err) { log('ยกเลิกการเลือกโฟลเดอร์'); }
 }
 
 async function scanFolderForNewPhotos() {
@@ -247,30 +259,21 @@ async function uploadOriginalFile(file, fileName, targetFolderId, albumTag) {
   form.append('file', file);
   try {
     const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + accessToken },
-      body: form
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form
     });
     const data = await res.json();
     if (data.id) {
       log(`✅ อัปโหลดสำเร็จ: ${fileName} -> [${albumTag}]`);
       pendingCleanup.push({ fileName, albumTag });
-    } else {
-      processedFiles.delete(fileName);
-    }
-  } catch (e) {
-    processedFiles.delete(fileName);
-  }
+    } else { processedFiles.delete(fileName); }
+  } catch (e) { processedFiles.delete(fileName); }
 }
 
 async function executeAutoCleanup(albumTag) {
   if (!dirHandle) return;
   const targets = pendingCleanup.filter(item => item.albumTag === albumTag);
   for (const item of targets) {
-    try {
-      await dirHandle.removeEntry(item.fileName);
-      log(`🧹 ลบไฟล์ในเครื่องแล้ว: ${item.fileName}`);
-    } catch (e) {}
+    try { await dirHandle.removeEntry(item.fileName); log(`🧹 ลบไฟล์ในเครื่องแล้ว: ${item.fileName}`); } catch (e) {}
   }
   pendingCleanup = pendingCleanup.filter(item => item.albumTag !== albumTag);
 }
@@ -285,9 +288,16 @@ function addQrVault() {
     vault.push({ title, img: e.target.result });
     localStorage.setItem('neon_qr_vault', JSON.stringify(vault));
     document.getElementById('vaultName').value = '';
+    document.getElementById('vaultFile').value = '';
+    openVaultIndex = -1;
     renderVault();
   };
   reader.readAsDataURL(file);
+}
+
+function toggleVaultItem(idx) {
+  openVaultIndex = (openVaultIndex === idx) ? -1 : idx;
+  renderVault();
 }
 
 function renderVault() {
@@ -295,15 +305,31 @@ function renderVault() {
   const vault = JSON.parse(localStorage.getItem('neon_qr_vault') || '[]');
   const list = document.getElementById('vaultList');
   list.innerHTML = '';
-  vault.filter(v => v.title.toLowerCase().includes(kw)).forEach((item, idx) => {
-    list.innerHTML += `<div class="vault-item"><img src="${item.img}" style="width:110px; height:110px; object-fit:contain; background:#fff; padding:4px; border-radius:6px;"><div style="font-size:12px; font-weight:bold; margin-top:6px;">${item.title}</div><button onclick="deleteVault(${idx})" style="background:none; border:none; color:#ef4444; font-size:11px; cursor:pointer;">ลบ</button></div>`;
+  vault.forEach((item, idx) => {
+    if (!item.title.toLowerCase().includes(kw)) return;
+    const isOpen = (openVaultIndex === idx);
+    list.innerHTML += `
+      <div class="vault-drawer">
+        <div class="vault-head" onclick="toggleVaultItem(${idx})">
+          <span>📱 ${item.title}</span>
+          <span style="font-size:12px; color:#94a3b8;">${isOpen ? '▲ พับเก็บ' : '▼ กดแสดง QR'}</span>
+        </div>
+        <div class="vault-body ${isOpen ? '' : 'hidden'}">
+          <img src="${item.img}" style="width:180px; height:180px; object-fit:contain; background:#fff; padding:6px; border-radius:8px;">
+          <div style="margin-top:10px;">
+            <button type="button" onclick="deleteVault(${idx})" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR นี้ออกจากคลัง</button>
+          </div>
+        </div>
+      </div>`;
   });
 }
 
 function deleteVault(idx) {
+  if (!confirm('ต้องการลบ QR Code นี้ออกจากคลังใช่ไหมครับ?')) return;
   const vault = JSON.parse(localStorage.getItem('neon_qr_vault') || '[]');
   vault.splice(idx, 1);
   localStorage.setItem('neon_qr_vault', JSON.stringify(vault));
+  if (openVaultIndex === idx) openVaultIndex = -1;
   renderVault();
 }
 
@@ -315,10 +341,7 @@ function saveLogo() {
   reader.readAsDataURL(file);
 }
 
-function clearLogo() {
-  localStorage.removeItem('neon_custom_logo');
-  alert('ล้างโลโก้แล้ว');
-}
+function clearLogo() { localStorage.removeItem('neon_custom_logo'); alert('ล้างโลโก้แล้ว'); }
 
 function savePortfolioFolder() {
   let val = document.getElementById('portfolioFolderInput').value.trim();

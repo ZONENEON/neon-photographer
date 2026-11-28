@@ -13,7 +13,7 @@ const SITE_CONFIG = {
     googleDrive: {
         apiKey: "AIzaSyDfIV99VZBR4Fgcy5PzBIaQF0LPHGFg278",
         clientId: "531124928763-cmr3kmhuto1vdmt8eajjk2ump8ms4017" + ".apps." + "googleusercontent.com",
-        rootEventsFolderId: "ใส่_ID_โฟลเดอร์แม่ใหญ่สุด_ตรงนี้",
+        rootEventsFolderId: "1quRcsIxbJLr_xDQe1KUUIV9uqqBdbO9Z",
         portfolioFolderId: "1wkzOMfNF1YGWyp5sFibJXJk9GhS0579M"
     }
 };

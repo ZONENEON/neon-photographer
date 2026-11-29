@@ -142,9 +142,92 @@ input[type="text"], select { flex:1; min-width:200px; padding:10px 12px; border-
       </div>
     </div>
 
-    <div class="card">
+        <div class="card">
       <h2>🎨 3. ตั้งค่าพรีเซ็ตแต่งภาพอัตโนมัติ (ก่อนส่งขึ้น Drive)</h2>
       <div class="row" style="margin-bottom:0;">
         <select id="activePresetSelect" onchange="saveActivePresetChoice()">
           <option value="none">🚫 ปิดพรีเซ็ต (ส่งไฟล์ต้นฉบับจากกล้อง 100%)</option>
         </select>
+        <button type="button" class="btn-out" onclick="openPresetStudio()">🎛️ สร้าง / แก้ไขพรีเซ็ต</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>➕ 4. เพิ่ม QR Code ใหม่เข้าคลังด่วน (ซิงก์ลง Drive)</h2>
+      <div class="row" style="margin-bottom:0;">
+        <input type="text" id="vaultName" placeholder="ชื่อ QR (เช่น QR รับเงิน, LINE OA)...">
+        <input type="file" id="vaultFile" accept="image/*" style="color:#94a3b8; font-size:12px;">
+        <button type="button" class="btn" onclick="addQrVault()">เพิ่มเข้าคลัง</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🌐 5. ตั้งค่าหน้าเว็บหลัก & ป้ายแจ้งสถานะปิดระบบ</h2>
+      <div class="row">
+        <input type="text" id="portfolioFolderInput" placeholder="วาง Folder ID โฟลเดอร์ผลงานสำหรับสุ่มโชว์หน้าเว็บ...">
+        <button type="button" class="btn" onclick="savePortfolioFolder()">บันทึกโฟลเดอร์ผลงาน</button>
+      </div>
+      <div class="row" style="margin-top:10px; border-top:1px solid #27272a; padding-top:10px; margin-bottom:0;">
+        <input type="text" id="statusMsgInput" placeholder="ข้อความแจ้งปิดระบบ / งานติดค้างหน้าจอ...">
+        <button type="button" class="btn btn-red" onclick="toggleSystemStatus(true)">เปิดป้ายปิดระบบ</button>
+        <button type="button" class="btn-out" onclick="toggleSystemStatus(false)">เปิดเว็บปกติ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="presetStudioModal" class="modal-bg hidden">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0;">🎛️ NEON PRESET STUDIO (ปรับแสง & ผิวเนียน)</h2>
+      <button type="button" class="btn-out" onclick="closePresetStudio()">✕ ปิด</button>
+    </div>
+    <div class="row">
+      <input type="file" id="presetSampleFile" accept="image/*" onchange="loadSampleImageToStudio()" style="color:#94a3b8; font-size:12px;">
+      <button type="button" class="btn-out" onclick="resetPresetSliders()">รีเซ็ตค่าเริ่มต้น</button>
+    </div>
+    <div class="preview-wrap">
+      <canvas id="presetPreviewCanvas"></canvas>
+      <div id="previewHint" style="position:absolute; color:#94a3b8; font-size:12px; pointer-events:none;">เลือกรูปภาพตัวอย่างด้านบนเพื่อดูผลลัพธ์แบบเรียลไทม์</div>
+    </div>
+    <div class="slider-row">
+      <label>☀️ ความสว่าง (Brightness)</label>
+      <input type="range" id="slBright" min="70" max="140" value="105" oninput="updatePresetPreview()">
+      <span id="valBright">105%</span>
+    </div>
+    <div class="slider-row">
+      <label>🌓 คอนทราสต์ (Contrast)</label>
+      <input type="range" id="slContrast" min="70" max="140" value="98" oninput="updatePresetPreview()">
+      <span id="valContrast">98%</span>
+    </div>
+    <div class="slider-row">
+      <label>🎨 ความสดสี (Saturation)</label>
+      <input type="range" id="slSat" min="50" max="150" value="105" oninput="updatePresetPreview()">
+      <span id="valSat">105%</span>
+    </div>
+    <div class="slider-row">
+      <label>🍑 โทนอุ่นผิว (Warmth)</label>
+      <input type="range" id="slWarm" min="0" max="30" value="6" oninput="updatePresetPreview()">
+      <span id="valWarm">+6</span>
+    </div>
+    <div class="slider-row">
+      <label>✨ ผิวเนียนใส (Skin Glow)</label>
+      <input type="range" id="slGlow" min="0" max="60" value="25" oninput="updatePresetPreview()">
+      <span id="valGlow">25%</span>
+    </div>
+    <div class="row" style="margin-top:14px; border-top:1px solid #27272a; padding-top:12px;">
+      <input type="text" id="newPresetName" placeholder="ตั้งชื่อพรีเซ็ต (เช่น ผิวขาวใส, งานกลางคืน)...">
+      <button type="button" class="btn" onclick="saveNewPreset()">💾 บันทึกพรีเซ็ตนี้</button>
+    </div>
+    <div style="margin-top:10px; font-size:12px; color:#94a3b8;">
+      รายการพรีเซ็ตที่บันทึกไว้:
+      <div id="savedPresetsManager" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;"></div>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="admin.js?v=2"></script>
+</body>
+</html>
+

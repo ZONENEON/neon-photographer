@@ -354,7 +354,7 @@ async function uploadFromMobileOtg() {
   const input = document.getElementById('mobileOtgInput');
   const files = Array.from(input.files || []);
   if (files.length === 0) return;
-    for (const file of files) { await uploadOriginalFile(file, file.name, currentCustomerFolderId, currentCustomerName); }
+  for (const file of files) { await uploadOriginalFile(file, file.name, currentCustomerFolderId, currentCustomerName); }
   input.value = '';
   alert(`อัปโหลดรูปจำนวน ${files.length} รูปเรียบร้อย!`);
 }

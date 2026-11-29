@@ -15,12 +15,9 @@
 body { font-family:'Segoe UI',sans-serif; background:#09090b; color:#f8fafc; padding:16px; }
 .wrap { max-width:860px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
 .head { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid #27272a; flex-wrap:wrap; gap:10px; }
-
-/* แถบปุ่มสลับหน้าต่างด้านบน */
 .tab-bar { display:flex; gap:8px; background:#121216; padding:6px; border-radius:12px; border:1px solid #27272a; }
 .tab-btn { flex:1; padding:10px 14px; border-radius:8px; border:none; background:transparent; color:#94a3b8; font-weight:bold; font-size:13px; cursor:pointer; transition:0.2s; }
 .tab-btn.active { background:#00f0ff; color:#09090b; }
-
 .card { background:#121216; border:1px solid #27272a; border-radius:12px; padding:18px; }
 h2 { font-size:15px; color:#00f0ff; margin-bottom:12px; }
 .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
@@ -30,20 +27,17 @@ input:focus, select:focus { border-color:#00f0ff; }
 .btn-out { padding:8px 14px; border-radius:8px; border:1px solid #27272a; background:transparent; color:#f8fafc; cursor:pointer; text-decoration:none; font-size:13px; }
 .btn-red { background:#ef4444; color:#fff; }
 .btn-green { background:#10b981; color:#09090b; }
-
 .qr-drawer { margin-top:10px; border:1px solid #27272a; border-radius:10px; background:#09090b; overflow:hidden; }
 .qr-drawer-head { width:100%; padding:12px 14px; background:#18181f; border:none; color:#f8fafc; font-size:13px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; cursor:pointer; text-align:left; }
 .qr-drawer-head:hover { background:#20202a; }
 .qr-drawer-body { padding:16px; text-align:center; border-top:1px dashed #27272a; }
 .drawer-box { background:#09090b; border:1px solid #27272a; border-radius:10px; padding:14px; margin-bottom:14px; }
 .log-box { background:#09090b; border:1px solid #27272a; border-radius:8px; padding:10px; height:160px; overflow-y:auto; font-size:12px; color:#94a3b8; font-family:monospace; }
-
 .vault-list { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
 .vault-drawer { border:1px solid #27272a; background:#09090b; border-radius:8px; overflow:hidden; }
 .vault-head { padding:10px 14px; background:#18181f; display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-size:13px; font-weight:bold; }
 .vault-head:hover { border-color:#00f0ff; color:#00f0ff; }
 .vault-body { padding:14px; text-align:center; border-top:1px dashed #27272a; }
-
 .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:99; display:flex; align-items:center; justify-content:center; padding:16px; }
 .modal-card { background:#121216; border:1px solid #00f0ff; border-radius:14px; padding:20px; max-width:680px; width:100%; max-height:92vh; overflow-y:auto; }
 .preview-wrap { background:#09090b; border:1px solid #27272a; border-radius:10px; height:260px; display:flex; align-items:center; justify-content:center; overflow:hidden; margin-bottom:14px; position:relative; }
@@ -57,7 +51,6 @@ input:focus, select:focus { border-color:#00f0ff; }
 </head>
 <body>
 <div class="wrap">
-  <!-- ส่วนหัว -->
   <div class="head">
     <div>
       <h1 style="font-size:18px;">⚙️ NEON ADMIN DASHBOARD</h1>
@@ -69,21 +62,16 @@ input:focus, select:focus { border-color:#00f0ff; }
     </div>
   </div>
 
-  <!-- แถบสลับหน้าต่างด้านบน: แยก "หน้างาน (สำหรับลูกค้า)" ออกจาก "ตั้งค่า & จอสถานะระบบ" -->
+  <!-- แถบสลับหน้าต่างด้านบน -->
   <div class="tab-bar">
     <button type="button" id="btnTabWork" class="tab-btn active" onclick="switchAdminTab('work')">📸 หน้าต่างงาน (แสดงต่อหน้าลูกค้า)</button>
     <button type="button" id="btnTabSettings" class="tab-btn" onclick="switchAdminTab('settings')">⚙️ ตั้งค่าโฟลเดอร์ & จอสถานะระบบ</button>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- หน้าต่างที่ 1: หน้าต่างงาน (คลีน สะอาดตา เหมาะยื่นให้ลูกค้าสแกน) -->
-  <!-- ========================================================= -->
+  <!-- หน้าต่างที่ 1: หน้าต่างงาน -->
   <div id="tabWorkArea" style="display:flex; flex-direction:column; gap:16px;">
-    
-    <!-- 1. เลือกงาน & สร้างอัลบั้มลูกค้า -->
     <div class="card">
       <h2>📸 ระบบรับคิว & แสดง QR Code ลูกค้า</h2>
-
       <div class="drawer-box">
         <div style="font-size:12px; color:#00f0ff; font-weight:bold; margin-bottom:8px;">📂 เลือกงาน / ค้นหาอัลบั้มลูกค้าเดิม</div>
         <div class="row">
@@ -100,13 +88,11 @@ input:focus, select:focus { border-color:#00f0ff; }
         </div>
       </div>
 
-      <!-- สร้างลูกค้าคิวถัดไป -->
       <div class="row" style="margin-top:10px;">
         <input type="text" id="customerNameInput" placeholder="พิมพ์ชื่อลูกค้า / นางแบบคิวถัดไป...">
         <button type="button" class="btn" onclick="createCustomerFolder()">สร้างอัลบั้ม & เจน QR</button>
       </div>
 
-      <!-- ลิ้นชัก QR ลูกค้าปัจจุบัน -->
       <div id="customerQrBox" class="qr-drawer hidden">
         <button type="button" class="qr-drawer-head" onclick="toggleQrDrawer('customerQrBody', 'customerQrArrow')">
           <span style="color:#00f0ff;" id="activeCustomerTitle">อัลบั้มปัจจุบัน: -</span>
@@ -118,7 +104,6 @@ input:focus, select:focus { border-color:#00f0ff; }
         </div>
       </div>
 
-      <!-- ลิ้นชัก Master QR งานหลัก -->
       <div id="masterQrBox" class="qr-drawer hidden">
         <button type="button" class="qr-drawer-head" onclick="toggleQrDrawer('masterQrBody', 'masterQrArrow')">
           <span style="color:#10b981;" id="masterEventTitle">งานหลัก: -</span>
@@ -131,21 +116,15 @@ input:focus, select:focus { border-color:#00f0ff; }
       </div>
     </div>
 
-    <!-- 2. คลังเก็บ QR Code ด่วน (แบบพับเก็บได้) -->
     <div class="card">
       <h2>📱 คลังเก็บ QR Code ด่วน (กดชื่อเพื่อแสดง QR)</h2>
       <input type="text" id="vaultSearch" placeholder="🔍 ค้นหาชื่อ QR ในคลัง..." onkeyup="renderVault()" style="width:100%; margin-bottom:8px;">
       <div id="vaultList" class="vault-list"></div>
     </div>
-
   </div>
 
-  <!-- ========================================================= -->
-  <!-- หน้าต่างที่ 2: ตั้งค่าโฟลเดอร์ อินพุต และจอแสดงผลการทำงาน (Log) -->
-  <!-- ========================================================= -->
+  <!-- หน้าต่างที่ 2: ตั้งค่าโฟลเดอร์ & จอสถานะระบบ -->
   <div id="tabSettingsArea" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
-
-    <!-- 1. จอแสดงผลการทำงาน & การเชื่อมต่อ Input -->
     <div class="card">
       <h2>🖥️ 1. จอแสดงผลการทำงาน & การนำเข้าไฟล์ภาพ (Input & Log)</h2>
       <div class="row">
@@ -155,3 +134,14 @@ input:focus, select:focus { border-color:#00f0ff; }
         <button type="button" id="clearFolderBtn" class="btn btn-red hidden" onclick="manualClearFolder()">🧹 ล้างไฟล์ค้างในโฟลเดอร์ทันที</button>
       </div>
       <div class="row" style="margin-top:6px;">
+        <label style="font-size:12px; color:#cbd5e1; display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="checkbox" id="autoDeleteChk" checked> ลบไฟล์สำเนาในเครื่องอัตโนมัติหลังอัปโหลดขึ้น Drive สำเร็จครบ 5 นาที
+        </label>
+      </div>
+      <div id="watchStatus" style="font-size:12px; color:#f59e0b; margin-bottom:8px;">สถานะโฟลเดอร์: ยังไม่ได้เลือกโฟลเดอร์เฝ้าดูไฟล์</div>
+      <div class="log-box" id="uploadLog">[System] พร้อมทำงาน... กรุณากดเชื่อมต่อ Google Drive ด้านบนขวา</div>
+    </div>
+
+    <div class="card">
+      <h2>🗓️ 2. สร้างโฟลเดอร์งานอีเวนต์หลักใหม่ (บน Google Drive)</h2>
+      <div class="row" style="margin-bottom:0;">

@@ -269,18 +269,20 @@ function filterAlbums() {
 function syncAdmin() {
   const logoImg = document.getElementById('navLogoImg');
   const logoPlaceholder = document.getElementById('navLogoPlaceholder');
-  const savedLogo = localStorage.getItem('neon_custom_logo');
 
-  // ดึงโลโก้ที่อัปโหลดไว้ในเครื่อง หรือดึงไฟล์ logo.png หลักจากบน GitHub ให้แสดงทุกเครื่อง
-  logoImg.src = savedLogo || './logo.png';
-  logoImg.onload = () => {
-    logoImg.classList.remove('hidden');
-    logoPlaceholder.classList.add('hidden');
-  };
-  logoImg.onerror = () => {
-    logoImg.classList.add('hidden');
-    logoPlaceholder.classList.remove('hidden');
-  };
+  // ดึงไฟล์ logo.png จากโฟลเดอร์โปรเจกต์บน GitHub โดยตรง (แสดงเหมือนกันทุกเครื่อง)
+  if (!logoImg.getAttribute('data-loaded')) {
+    logoImg.src = './logo.png';
+    logoImg.onload = () => {
+      logoImg.setAttribute('data-loaded', 'true');
+      logoImg.classList.remove('hidden');
+      logoPlaceholder.classList.add('hidden');
+    };
+    logoImg.onerror = () => {
+      logoImg.classList.add('hidden');
+      logoPlaceholder.classList.remove('hidden');
+    };
+  }
 
   const closed = localStorage.getItem('neon_system_closed') === 'true';
   const msg = localStorage.getItem('neon_system_msg');

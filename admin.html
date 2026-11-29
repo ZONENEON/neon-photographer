@@ -108,13 +108,17 @@ input:focus, select:focus { border-color:#00f0ff; }
     <h2>2. ระบบดูดรูปอัตโนมัติ (Sony A5100 -> Google Drive)</h2>
     <div class="row">
       <button type="button" class="btn btn-green" onclick="startWatchingFolder()">📂 เลือกโฟลเดอร์ที่กล้องส่งรูปเข้าเครื่อง</button>
+      <button type="button" id="clearFolderBtn" class="btn btn-red hidden" onclick="manualClearFolder()">🧹 ล้างไฟล์ค้างในโฟลเดอร์ทันที</button>
+    </div>
+    <div class="row">
       <label style="font-size:12px; color:#94a3b8; display:flex; align-items:center; gap:6px;">
-        <input type="checkbox" id="autoDeleteChk" checked> ลบไฟล์สำเนาในเครื่องอัตโนมัติหลังเปลี่ยนคิวครบ 10 นาที
+        <input type="checkbox" id="autoDeleteChk" checked> ลบไฟล์สำเนาในเครื่องอัตโนมัติหลังอัปโหลดขึ้น Drive สำเร็จครบ 5 นาที
       </label>
     </div>
     <div id="watchStatus" style="font-size:12px; color:#f59e0b; margin-bottom:8px;">สถานะ: ยังไม่ได้เลือกโฟลเดอร์เฝ้าดูไฟล์</div>
     <div class="log-box" id="uploadLog">[System] พร้อมทำงาน... กรุณากดเชื่อมต่อ Google Drive ด้านบนขวา</div>
   </div>
+
 
   <!-- 3. คลังเก็บ QR Code ด่วน (แบบลิ้นชักกดกางทีละอัน) -->
   <div class="card">

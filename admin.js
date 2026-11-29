@@ -77,6 +77,86 @@ function connectGoogleDrive() {
   }
 }
 
+let syncFileId = '';
+
+// 1. ฝั่งมือถือ (หรือเครื่องที่กดสั่งงาน): บันทึกคิวลูกค้าปัจจุบันลงไฟล์ซิงก์บน Google Drive
+async function broadcastActiveQueue(eventId, eventName, custId, custName) {
+  const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
+  if (!accessToken || !rootId) return;
+
+  const payload = JSON.stringify({ eventId, eventName, custId, custName, updatedAt: Date.now() });
+  try {
+    if (!syncFileId) {
+      const q = encodeURIComponent(`'${rootId}' in parents and name = 'neon_active_queue.json' and trashed = false`);
+      const res = await fetch(`${G_API}/drive/v3/files?q=${q}&fields=files(id)&key=${SITE_CONFIG.googleDrive.apiKey}`);
+      const data = await res.json();
+      if (data.files && data.files.length > 0) syncFileId = data.files.at(0).id;
+    }
+
+    if (syncFileId) {
+      await fetch(`${G_API}/upload/drive/v3/files/${syncFileId}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+        body: payload
+      });
+    } else {
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify({ name: 'neon_active_queue.json', parents: [rootId] })], { type: 'application/json' }));
+      form.append('file', new Blob([payload], { type: 'application/json' }));
+      const res = await fetch(`${G_API}/upload/drive/v3/files?uploadType=multipart`, {
+        method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form
+      });
+      const created = await res.json();
+      if (created.id) syncFileId = created.id;
+    }
+    log(`📡 ซิงก์คิว "${custName}" ไปยังโน้ตบุ๊กเรียบร้อย`);
+  } catch (e) {}
+}
+
+// 2. ฝั่งโน้ตบุ๊กในเป้: ดึงคิวลูกค้าล่าสุดที่มือถือสั่งเปลี่ยนมาอัปเดตอัตโนมัติ
+async function pullActiveQueueFromDrive() {
+  const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
+  if (!rootId || typeof SITE_CONFIG === 'undefined') return;
+
+  try {
+    if (!syncFileId) {
+      const q = encodeURIComponent(`'${rootId}' in parents and name = 'neon_active_queue.json' and trashed = false`);
+      const res = await fetch(`${G_API}/drive/v3/files?q=${q}&fields=files(id)&key=${SITE_CONFIG.googleDrive.apiKey}`);
+      const data = await res.json();
+      if (data.files && data.files.length > 0) {
+        syncFileId = data.files.at(0).id;
+        // เปิดสิทธิ์อ่านให้ไฟล์ซิงก์ (เผื่อยังไม่ได้เปิด)
+        if (accessToken) {
+          await fetch(`${G_API}/drive/v3/files/${syncFileId}/permissions`, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role: 'reader', type: 'anyone' })
+          });
+        }
+      }
+    }
+
+    if (syncFileId) {
+      const fileRes = await fetch(`${G_API}/drive/v3/files/${syncFileId}?alt=media&key=${SITE_CONFIG.googleDrive.apiKey}&t=${Date.now()}`);
+      const state = await fileRes.json();
+      if (state && state.custId && state.custId !== currentCustomerFolderId) {
+        masterFolderId = state.eventId;
+        masterFolderName = state.eventName;
+        currentCustomerFolderId = state.custId;
+        currentCustomerName = state.custName;
+
+        const url = 'https://drive.' + 'google.com' + '/drive/folders/' + currentCustomerFolderId;
+        document.getElementById('activeCustomerTitle').textContent = `อัลบั้มซิงก์จากมือถือ: ${currentCustomerName}`;
+        document.getElementById('customerQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
+        document.getElementById('customerQrBox').classList.remove('hidden');
+        log(`🔄 รับคำสั่งเปลี่ยนคิวจากมือถือ -> สลับไปที่ [${currentCustomerName}]`);
+      }
+    }
+  } catch (e) {}
+}
+
+setInterval(pullActiveQueueFromDrive, 3000);
+
 async function loadEventsIntoDrawer() {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
   if (!rootId) return;
@@ -149,6 +229,7 @@ function confirmSelectOldCustomer() {
   document.getElementById('customerQrBox').classList.remove('hidden');
   toggleQrDrawer('customerQrBody', 'customerQrArrow', true);
   log(`✅ ยืนยันอัลบั้ม "${currentCustomerName}" -> เปิด QR Code และพร้อมรับรูปเข้าโฟลเดอร์นี้แล้ว`);
+  broadcastActiveQueue(masterFolderId, masterFolderName, currentCustomerFolderId, currentCustomerName);
 }
 
 async function createDriveFolder(name, parentId = null) {
@@ -205,11 +286,7 @@ async function createCustomerFolder() {
   }
   const name = document.getElementById('customerNameInput').value.trim();
   if (!name) return alert('กรุณาพิมพ์ชื่อลูกค้าก่อนครับ');
-  if (currentCustomerFolderId && document.getElementById('autoDeleteChk').checked) {
-    const oldName = currentCustomerName;
-    log(`⏳ นับถอยหลัง 10 นาที ลบไฟล์สำเนาของ "${oldName}"`);
-    setTimeout(() => executeAutoCleanup(oldName), 10 * 60 * 1000);
-  }
+  
   const formattedName = String(queueNumber).padStart(2, '0') + '_' + name;
   const id = await createDriveFolder(formattedName, masterFolderId);
   if (id) {
@@ -226,7 +303,9 @@ async function createCustomerFolder() {
     toggleQrDrawer('customerQrBody', 'customerQrArrow', true);
     document.getElementById('customerNameInput').value = '';
     log(`✅ พร้อมรับรูปสำหรับ "${formattedName}"`);
+    broadcastActiveQueue(masterFolderId, masterFolderName, id, formattedName);
     onSelectEventDrawer();
+
   }
 }
 
@@ -236,9 +315,59 @@ async function startWatchingFolder() {
     dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
     document.getElementById('watchStatus').textContent = `สถานะ: 🟢 กำลังเฝ้าดูโฟลเดอร์ "${dirHandle.name}"`;
     document.getElementById('watchStatus').style.color = '#10b981';
+    document.getElementById('clearFolderBtn').classList.remove('hidden');
+
+    // ตรวจสอบไฟล์ภาพที่ตกค้างอยู่ก่อนหน้าในโฟลเดอร์นี้
+    const leftoverFiles = [];
+    for await (const entry of dirHandle.values()) {
+      if (entry.kind === 'file' && /\.(jpg|jpeg|png)$/i.test(entry.name)) {
+        leftoverFiles.push(entry.name);
+      }
+    }
+
+    if (leftoverFiles.length > 0) {
+      const wantClear = confirm(`⚠️ พบไฟล์ภาพตกค้างอยู่ในโฟลเดอร์ "${dirHandle.name}" จำนวน ${leftoverFiles.length} ไฟล์\n\nต้องการ "ลบไฟล์ตกค้างทั้งหมด" เพื่อเคลียร์พื้นที่และป้องกันรูปปนกับคิวใหม่หรือไม่?\n(กด OK เพื่อลบทั้งหมด / กด Cancel เพื่อเก็บไว้และข้ามไม่อัปโหลดไฟล์เก่าเหล่านี้)`);
+      if (wantClear) {
+        for (const fName of leftoverFiles) {
+          try {
+            await dirHandle.removeEntry(fName);
+            log(`🧹 ล้างไฟล์ตกค้างแล้ว: ${fName}`);
+          } catch (e) {}
+        }
+        alert(`ล้างไฟล์ตกค้างจำนวน ${leftoverFiles.length} ไฟล์เรียบร้อย! โฟลเดอร์พร้อมรับภาพใหม่แล้วครับ`);
+      } else {
+        // บันทึกชื่อไฟล์เก่าเข้า processedFiles เพื่อไม่ให้ระบบดูดรูปเก่าไปปนกับลูกค้าคนถัดไป
+        leftoverFiles.forEach(fName => processedFiles.add(fName));
+        log(`ℹ️ ข้ามไฟล์เก่า ${leftoverFiles.length} ไฟล์ (จะไม่อัปโหลดไฟล์ชุดนี้)`);
+      }
+    }
+
     log(`เริ่มเฝ้าดูโฟลเดอร์: ${dirHandle.name}`);
     setInterval(scanFolderForNewPhotos, 2000);
-  } catch (err) { log('ยกเลิกการเลือกโฟลเดอร์'); }
+  } catch (err) {
+    log('ยกเลิกการเลือกโฟลเดอร์');
+  }
+}
+
+async function manualClearFolder() {
+  if (!dirHandle) return alert('กรุณาเลือกโฟลเดอร์ก่อนครับ');
+  const targets = [];
+  for await (const entry of dirHandle.values()) {
+    if (entry.kind === 'file' && /\.(jpg|jpeg|png)$/i.test(entry.name)) {
+      targets.push(entry.name);
+    }
+  }
+  if (targets.length === 0) return alert('ไม่มีไฟล์ภาพตกค้างในโฟลเดอร์นี้ครับ');
+  if (!confirm(`ยืนยันการลบไฟล์ภาพทั้งหมด ${targets.length} ไฟล์ในโฟลเดอร์ "${dirHandle.name}" ใช่หรือไม่?`)) return;
+
+  for (const fName of targets) {
+    try {
+      await dirHandle.removeEntry(fName);
+      processedFiles.delete(fName);
+      log(`🧹 ลบไฟล์ออกจากเครื่องแล้ว: ${fName}`);
+    } catch (e) {}
+  }
+  alert('ล้างไฟล์ในโฟลเดอร์เรียบร้อยทั้งหมดแล้วครับ!');
 }
 
 async function scanFolderForNewPhotos() {
@@ -264,8 +393,20 @@ async function uploadOriginalFile(file, fileName, targetFolderId, albumTag) {
     const data = await res.json();
     if (data.id) {
       log(`✅ อัปโหลดสำเร็จ: ${fileName} -> [${albumTag}]`);
-      pendingCleanup.push({ fileName, albumTag });
-    } else { processedFiles.delete(fileName); }
+      // ตั้งเวลาลบไฟล์สำเนาในเครื่องอัตโนมัติในอีก 5 นาที (เฉพาะไฟล์ที่ขึ้น Drive สำเร็จแล้วเท่านั้น)
+      if (document.getElementById('autoDeleteChk').checked) {
+        setTimeout(async () => {
+          if (!dirHandle) return;
+          try {
+            await dirHandle.removeEntry(fileName);
+            log(`🧹 ลบไฟล์สำเนาอัตโนมัติ (ครบ 5 นาที): ${fileName}`);
+          } catch (e) {}
+        }, 5 * 60 * 1000);
+      }
+    } else {
+      processedFiles.delete(fileName);
+    }
+
   } catch (e) { processedFiles.delete(fileName); }
 }
 

@@ -6,37 +6,30 @@
 <title>Admin Dashboard | NEON PHOTOGRAPHER</title>
 <link rel="manifest" href="manifest-admin.json">
 <meta name="theme-color" content="#00f0ff">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="icon-192.png">
-<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }</script>
 <style>
 * { box-sizing:border-box; margin:0; padding:0; }
 body { font-family:'Segoe UI',sans-serif; background:#09090b; color:#f8fafc; padding:16px; }
 .wrap { max-width:860px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
 .head { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid #27272a; flex-wrap:wrap; gap:10px; }
 .tab-bar { display:flex; gap:8px; background:#121216; padding:6px; border-radius:12px; border:1px solid #27272a; }
-.tab-btn { flex:1; padding:10px 14px; border-radius:8px; border:none; background:transparent; color:#94a3b8; font-weight:bold; font-size:13px; cursor:pointer; transition:0.2s; }
+.tab-btn { flex:1; padding:10px 14px; border-radius:8px; border:none; background:transparent; color:#94a3b8; font-weight:bold; font-size:13px; cursor:pointer; }
 .tab-btn.active { background:#00f0ff; color:#09090b; }
 .card { background:#121216; border:1px solid #27272a; border-radius:12px; padding:18px; }
 h2 { font-size:15px; color:#00f0ff; margin-bottom:12px; }
 .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
 input[type="text"], select { flex:1; min-width:200px; padding:10px 12px; border-radius:8px; border:1px solid #27272a; background:#09090b; color:#fff; outline:none; font-size:13px; }
-input:focus, select:focus { border-color:#00f0ff; }
 .btn { padding:10px 16px; border-radius:8px; border:none; background:#00f0ff; color:#09090b; font-weight:bold; cursor:pointer; font-size:13px; }
 .btn-out { padding:8px 14px; border-radius:8px; border:1px solid #27272a; background:transparent; color:#f8fafc; cursor:pointer; text-decoration:none; font-size:13px; }
 .btn-red { background:#ef4444; color:#fff; }
 .btn-green { background:#10b981; color:#09090b; }
 .qr-drawer { margin-top:10px; border:1px solid #27272a; border-radius:10px; background:#09090b; overflow:hidden; }
-.qr-drawer-head { width:100%; padding:12px 14px; background:#18181f; border:none; color:#f8fafc; font-size:13px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; cursor:pointer; text-align:left; }
-.qr-drawer-head:hover { background:#20202a; }
+.qr-drawer-head { width:100%; padding:12px 14px; background:#18181f; border:none; color:#f8fafc; font-size:13px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
 .qr-drawer-body { padding:16px; text-align:center; border-top:1px dashed #27272a; }
 .drawer-box { background:#09090b; border:1px solid #27272a; border-radius:10px; padding:14px; margin-bottom:14px; }
 .log-box { background:#09090b; border:1px solid #27272a; border-radius:8px; padding:10px; height:160px; overflow-y:auto; font-size:12px; color:#94a3b8; font-family:monospace; }
 .vault-list { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
 .vault-drawer { border:1px solid #27272a; background:#09090b; border-radius:8px; overflow:hidden; }
 .vault-head { padding:10px 14px; background:#18181f; display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-size:13px; font-weight:bold; }
-.vault-head:hover { border-color:#00f0ff; color:#00f0ff; }
 .vault-body { padding:14px; text-align:center; border-top:1px dashed #27272a; }
 .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:99; display:flex; align-items:center; justify-content:center; padding:16px; }
 .modal-card { background:#121216; border:1px solid #00f0ff; border-radius:14px; padding:20px; max-width:680px; width:100%; max-height:92vh; overflow-y:auto; }
@@ -44,7 +37,7 @@ input:focus, select:focus { border-color:#00f0ff; }
 .preview-wrap canvas { max-width:100%; max-height:100%; object-fit:contain; }
 .slider-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; font-size:13px; }
 .slider-row label { width:135px; color:#cbd5e1; }
-.slider-row input[type="range"] { flex:1; accent-color:#00f0ff; cursor:pointer; }
+.slider-row input[type="range"] { flex:1; accent-color:#00f0ff; }
 .slider-row span { width:42px; text-align:right; color:#00f0ff; font-family:monospace; }
 .hidden { display:none !important; }
 </style>
@@ -62,7 +55,6 @@ input:focus, select:focus { border-color:#00f0ff; }
     </div>
   </div>
 
-  <!-- แถบสลับหน้าต่างด้านบน -->
   <div class="tab-bar">
     <button type="button" id="btnTabWork" class="tab-btn active" onclick="switchAdminTab('work')">📸 หน้าต่างงาน (แสดงต่อหน้าลูกค้า)</button>
     <button type="button" id="btnTabSettings" class="tab-btn" onclick="switchAdminTab('settings')">⚙️ ตั้งค่าโฟลเดอร์ & จอสถานะระบบ</button>
@@ -145,3 +137,14 @@ input:focus, select:focus { border-color:#00f0ff; }
     <div class="card">
       <h2>🗓️ 2. สร้างโฟลเดอร์งานอีเวนต์หลักใหม่ (บน Google Drive)</h2>
       <div class="row" style="margin-bottom:0;">
+        <input type="text" id="eventNameInput" placeholder="ตั้งชื่อโฟลเดอร์งานหลักใหม่ (เช่น งานอีเวนต์_30พย)...">
+        <button type="button" class="btn" onclick="createMasterEvent()">+ สร้างงานหลักใหม่</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🎨 3. ตั้งค่าพรีเซ็ตแต่งภาพอัตโนมัติ (ก่อนส่งขึ้น Drive)</h2>
+      <div class="row" style="margin-bottom:0;">
+        <select id="activePresetSelect" onchange="saveActivePresetChoice()">
+          <option value="none">🚫 ปิดพรีเซ็ต (ส่งไฟล์ต้นฉบับจากกล้อง 100%)</option>
+        </select>

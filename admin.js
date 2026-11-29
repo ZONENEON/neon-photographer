@@ -14,6 +14,14 @@ let studioSampleImg = null;
 
 const G_API = 'https://www.' + 'googleapis.com';
 
+function switchAdminTab(tab) {
+  const isWork = (tab === 'work');
+  document.getElementById('tabWorkArea').classList.toggle('hidden', !isWork);
+  document.getElementById('tabSettingsArea').classList.toggle('hidden', isWork);
+  document.getElementById('btnTabWork').classList.toggle('active', isWork);
+  document.getElementById('btnTabSettings').classList.toggle('active', !isWork);
+}
+
 function log(msg) {
   const box = document.getElementById('uploadLog');
   if (!box) return;

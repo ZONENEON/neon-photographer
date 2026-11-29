@@ -354,4 +354,191 @@ async function uploadFromMobileOtg() {
   const input = document.getElementById('mobileOtgInput');
   const files = Array.from(input.files || []);
   if (files.length === 0) return;
+    for (const file of files) { await uploadOriginalFile(file, file.name, currentCustomerFolderId, currentCustomerName); }
+  input.value = '';
+  alert(`อัปโหลดรูปจำนวน ${files.length} รูปเรียบร้อย!`);
+}
+
+async function uploadOriginalFile(file, fileName, targetFolderId, albumTag) {
+  const selectedPresetId = localStorage.getItem('neon_active_preset') || 'none';
+  const presets = JSON.parse(localStorage.getItem('neon_saved_presets') || '[]');
+  const activePreset = presets.find(p => p.id === selectedPresetId);
+  let fileToUpload = file;
+  if (activePreset) {
+    try { fileToUpload = await applyPresetToFile(file, activePreset); } catch (err) {}
+  }
+  log(`⬆️ กำลังอัปโหลด: ${fileName}...`);
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name: fileName, parents: [targetFolderId] })], { type: 'application/json' }));
+  form.append('file', fileToUpload);
+  try {
+    const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', {
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form
+    });
+    const data = await res.json();
+    if (data.id) {
+      log(`✅ อัปโหลดสำเร็จ: ${fileName} -> [${albumTag}]`);
+      if (document.getElementById('autoDeleteChk').checked) {
+        setTimeout(async () => {
+          if (!dirHandle) return;
+          try { await dirHandle.removeEntry(fileName); log(`🧹 ลบไฟล์สำเนาอัตโนมัติ (ครบ 5 นาที): ${fileName}`); } catch (e) {}
+        }, 5 * 60 * 1000);
+      }
+    } else { processedFiles.delete(fileName); }
+  } catch (e) { processedFiles.delete(fileName); }
+}
+
+async function loadQrVaultFromDrive() {
+  const vaultId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.qrVaultFolderId : '';
+  const listEl = document.getElementById('vaultList');
+  if (!vaultId || !listEl) return;
+  const q = encodeURIComponent(`'${vaultId}' in parents and (mimeType contains 'image/' or name contains '.svg') and trashed = false`);
+  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    driveQrVaultList = (data.files || []).map(f => ({
+      id: f.id,
+      title: f.name.replace(/\.(svg|png|jpg|jpeg|webp)$/i, ''),
+      img: 'https://drive.' + 'google.com' + '/thumbnail?id=' + f.id + '&sz=w600'
+    }));
+    renderVault();
+  } catch (e) {}
+}
+
+async function addQrVault() {
+  if (!accessToken) return alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนครับ');
+  const title = document.getElementById('vaultName').value.trim();
+  const file = document.getElementById('vaultFile').files.at(0);
+  if (!title || !file) return alert('กรุณาใส่ชื่อและเลือกรูป QR Code ครับ');
+  const vaultId = SITE_CONFIG.googleDrive.qrVaultFolderId;
+  const ext = file.name.split('.').pop() || 'png';
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name: `${title}.${ext}`, parents: [vaultId] })], { type: 'application/json' }));
+  form.append('file', file);
+  const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form });
+  const data = await res.json();
+  if (data.id) {
+    await fetch(G_API + '/drive/v3/files/' + data.id + '/permissions', { method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
+    document.getElementById('vaultName').value = '';
+    document.getElementById('vaultFile').value = '';
+    openVaultIndex = -1;
+    loadQrVaultFromDrive();
+  }
+}
+
+function toggleVaultItem(idx) { openVaultIndex = (openVaultIndex === idx) ? -1 : idx; renderVault(); }
+
+function renderVault() {
+  const kw = document.getElementById('vaultSearch').value.toLowerCase();
+  const list = document.getElementById('vaultList');
+  if (!list) return;
+  list.innerHTML = '';
+  driveQrVaultList.forEach((item, idx) => {
+    if (!item.title.toLowerCase().includes(kw)) return;
+    const isOpen = (openVaultIndex === idx);
+    list.innerHTML += `<div class="vault-drawer"><div class="vault-head" onclick="toggleVaultItem(${idx})"><span>📱 ${item.title}</span><span style="font-size:12px; color:#94a3b8;">${isOpen ? '▲ พับเก็บ' : '▼ กดแสดง QR'}</span></div><div class="vault-body ${isOpen ? '' : 'hidden'}"><img src="${item.img}" referrerpolicy="no-referrer" style="width:200px; height:200px; object-fit:contain; background:#fff; padding:8px; border-radius:8px;"><div style="margin-top:10px;"><button type="button" onclick="deleteVault('${item.id}', '${item.title}')" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR</button></div></div></div>`;
+  });
+}
+
+async function deleteVault(fileId, title) {
+  if (!accessToken || !confirm(`ลบ QR "${title}" ออกจาก Drive?`)) return;
+  await fetch(G_API + '/drive/v3/files/' + fileId, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + accessToken } });
+  openVaultIndex = -1;
+  loadQrVaultFromDrive();
+}
+
+function openPresetStudio() { document.getElementById('presetStudioModal').classList.remove('hidden'); renderSavedPresetsList(); }
+function closePresetStudio() { document.getElementById('presetStudioModal').classList.add('hidden'); }
+function resetPresetSliders() { document.getElementById('slBright').value = 100; document.getElementById('slContrast').value = 100; document.getElementById('slSat').value = 100; document.getElementById('slWarm').value = 0; document.getElementById('slGlow').value = 0; updatePresetPreview(); }
+function loadSampleImageToStudio() {
+  const file = document.getElementById('presetSampleFile').files.at(0);
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => { const img = new Image(); img.onload = () => { studioSampleImg = img; document.getElementById('previewHint').classList.add('hidden'); updatePresetPreview(); }; img.src = e.target.result; };
+  reader.readAsDataURL(file);
+}
+function getCurrentSliderValues() { return { bright: parseInt(document.getElementById('slBright').value), contrast: parseInt(document.getElementById('slContrast').value), sat: parseInt(document.getElementById('slSat').value), warm: parseInt(document.getElementById('slWarm').value), glow: parseInt(document.getElementById('slGlow').value) }; }
+function drawProcessedCanvas(canvas, img, cfg) {
+  const ctx = canvas.getContext('2d');
+  canvas.width = img.naturalWidth || img.width;
+  canvas.height = img.naturalHeight || img.height;
+  ctx.filter = `brightness(${cfg.bright}%) contrast(${cfg.contrast}%) saturate(${cfg.sat}%) sepia(${cfg.warm}%)`;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  if (cfg.glow > 0) {
+    ctx.save();
+    ctx.filter = `blur(${Math.max(4, Math.round(canvas.width * 0.008))}px) brightness(106%)`;
+    ctx.globalAlpha = cfg.glow / 150;
+    ctx.globalCompositeOperation = 'screen';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+}
+function updatePresetPreview() {
+  const cfg = getCurrentSliderValues();
+  document.getElementById('valBright').textContent = cfg.bright + '%';
+  document.getElementById('valContrast').textContent = cfg.contrast + '%';
+  document.getElementById('valSat').textContent = cfg.sat + '%';
+  document.getElementById('valWarm').textContent = '+' + cfg.warm;
+  document.getElementById('valGlow').textContent = cfg.glow + '%';
+  if (studioSampleImg) drawProcessedCanvas(document.getElementById('presetPreviewCanvas'), studioSampleImg, cfg);
+}
+function saveNewPreset() {
+  const name = document.getElementById('newPresetName').value.trim();
+  if (!name) return alert('กรุณาตั้งชื่อพรีเซ็ตก่อนบันทึกครับ');
+  const presets = JSON.parse(localStorage.getItem('neon_saved_presets') || '[]');
+  const newItem = { id: 'preset_' + Date.now(), name, ...getCurrentSliderValues() };
+  presets.push(newItem);
+  localStorage.setItem('neon_saved_presets', JSON.stringify(presets));
+  localStorage.setItem('neon_active_preset', newItem.id);
+  document.getElementById('newPresetName').value = '';
+  renderPresetDropdown(); renderSavedPresetsList();
+  alert(`บันทึกพรีเซ็ต "${name}" เรียบร้อย!`);
+}
+function renderPresetDropdown() {
+  const sel = document.getElementById('activePresetSelect');
+  if (!sel) return;
+  const presets = JSON.parse(localStorage.getItem('neon_saved_presets') || '[]');
+  const activeId = localStorage.getItem('neon_active_preset') || 'none';
+  sel.innerHTML = `<option value="none">🚫 ปิดพรีเซ็ต (ส่งไฟล์ต้นฉบับจากกล้อง 100%)</option>`;
+  presets.forEach(p => { const opt = document.createElement('option'); opt.value = p.id; opt.textContent = `✨ พรีเซ็ต: ${p.name}`; if (p.id === activeId) opt.selected = true; sel.appendChild(opt); });
+}
+function saveActivePresetChoice() { localStorage.setItem('neon_active_preset', document.getElementById('activePresetSelect').value); }
+function renderSavedPresetsList() {
+  const presets = JSON.parse(localStorage.getItem('neon_saved_presets') || '[]');
+  document.getElementById('savedPresetsManager').innerHTML = presets.map((p, idx) => `<div style="background:#09090b; border:1px solid #27272a; padding:6px 10px; border-radius:6px; display:flex; align-items:center; gap:8px;"><span style="color:#fff;">✨ ${p.name}</span><button type="button" onclick="deletePreset(${idx})" style="background:none; border:none; color:#ef4444; cursor:pointer;">✕</button></div>`).join('');
+}
+function deletePreset(idx) {
+  const presets = JSON.parse(localStorage.getItem('neon_saved_presets') || '[]');
+  presets.splice(idx, 1);
+  localStorage.setItem('neon_saved_presets', JSON.stringify(presets));
+  renderPresetDropdown(); renderSavedPresetsList();
+}
+function applyPresetToFile(file, presetCfg) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        drawProcessedCanvas(canvas, img, presetCfg);
+        canvas.toBlob((blob) => { if (blob) resolve(blob); else reject(); }, 'image/jpeg', 0.94);
+      };
+      img.onerror = reject; img.src = e.target.result;
+    };
+    reader.onerror = reject; reader.readAsDataURL(file);
+  });
+}
+function savePortfolioFolder() {
+  let val = document.getElementById('portfolioFolderInput').value.trim();
+  if (val.includes('folders/')) val = val.split('folders/').pop().split('?').shift().split('/').shift();
+  localStorage.setItem('neon_portfolio_folder_id', val);
+  document.getElementById('portfolioFolderInput').value = val;
+  alert('บันทึกเรียบร้อย: ' + val);
+}
+function toggleSystemStatus(closed) {
+  const msg = document.getElementById('statusMsgInput').value.trim();
+  localStorage.setItem('neon_system_closed', closed ? 'true' : 'false');
+  if (msg) localStorage.setItem('neon_system_msg', msg);
+  alert(closed ? 'เปิดป้ายปิดระบบแล้ว' : 'เปิดเว็บปกติแล้ว');
 }

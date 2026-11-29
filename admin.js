@@ -7,13 +7,16 @@ let currentCustomerName = '';
 let queueNumber = parseInt(localStorage.getItem('neon_queue_num') || '1');
 let dirHandle = null;
 let processedFiles = new Set();
-let pendingCleanup = [];
 let openVaultIndex = -1;
+let syncFileId = '';
+let driveQrVaultList = [];
+let studioSampleImg = null;
 
 const G_API = 'https://www.' + 'googleapis.com';
 
 function log(msg) {
   const box = document.getElementById('uploadLog');
+  if (!box) return;
   box.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
   box.scrollTop = box.scrollHeight;
 }
@@ -21,6 +24,7 @@ function log(msg) {
 function toggleQrDrawer(bodyId, arrowId, forceOpen = null) {
   const body = document.getElementById(bodyId);
   const arrow = document.getElementById(arrowId);
+  if (!body || !arrow) return;
   const isCurrentlyHidden = body.classList.contains('hidden');
   const shouldOpen = (forceOpen !== null) ? forceOpen : isCurrentlyHidden;
   if (shouldOpen) {
@@ -45,7 +49,7 @@ function toggleQrDrawer(bodyId, arrowId, forceOpen = null) {
 
 function initGoogleAuth() {
   if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
-    alert('กำลังโหลดระบบ Google กรุณารอ 3 วินาทีแล้วกดปุ่มใหม่อีกครั้งครับ');
+    alert('กำลังดาวน์โหลดระบบล็อกอินของ Google กรุณารอ 3 วินาทีแล้วกดปุ่มใหม่อีกครั้งครับ');
     return false;
   }
   if (!tokenClient) {
@@ -57,7 +61,7 @@ function initGoogleAuth() {
           accessToken = resp.access_token;
           document.getElementById('authBtn').textContent = '✅ เชื่อมต่อ Drive แล้ว';
           document.getElementById('authBtn').style.background = '#10b981';
-          log('เชื่อมต่อ Google Drive สำเร็จ! กำลังดึงรายการงานในลิ้นชัก...');
+          log('เชื่อมต่อ Google Drive สำเร็จ! กำลังดึงรายการงาน...');
           loadEventsIntoDrawer();
         }
       }
@@ -68,6 +72,7 @@ function initGoogleAuth() {
 
 window.onload = () => {
   loadQrVaultFromDrive();
+  renderPresetDropdown();
   setTimeout(initGoogleAuth, 1500);
 };
 
@@ -77,13 +82,9 @@ function connectGoogleDrive() {
   }
 }
 
-let syncFileId = '';
-
-// 1. ฝั่งมือถือ: บันทึกคิวลูกค้าปัจจุบันลงไฟล์ซิงก์บน Google Drive (พร้อมเปิดสิทธิ์อ่านทันที)
 async function broadcastActiveQueue(eventId, eventName, custId, custName) {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
   if (!accessToken || !rootId) return;
-
   const payload = JSON.stringify({ eventId, eventName, custId, custName, updatedAt: Date.now() });
   try {
     if (!syncFileId) {
@@ -92,7 +93,6 @@ async function broadcastActiveQueue(eventId, eventName, custId, custName) {
       const data = await res.json();
       if (data.files && data.files.length > 0) syncFileId = data.files.at(0).id;
     }
-
     if (syncFileId) {
       await fetch(`${G_API}/upload/drive/v3/files/${syncFileId}?uploadType=media`, {
         method: 'PATCH',
@@ -109,7 +109,6 @@ async function broadcastActiveQueue(eventId, eventName, custId, custName) {
       const created = await res.json();
       if (created.id) {
         syncFileId = created.id;
-        // เปิดสิทธิ์อ่านให้ไฟล์ซิงก์ทันทีที่สร้างเสร็จ
         await fetch(`${G_API}/drive/v3/files/${syncFileId}/permissions`, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
@@ -121,38 +120,29 @@ async function broadcastActiveQueue(eventId, eventName, custId, custName) {
   } catch (e) {}
 }
 
-// 2. ฝั่งโน้ตบุ๊กในเป้: ดึงคิวลูกค้าล่าสุดด้วยสิทธิ์ Drive โดยตรง (เร็วและไม่ติด Cache)
 async function pullActiveQueueFromDrive() {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
   if (!rootId || typeof SITE_CONFIG === 'undefined') return;
-
   const authHeaders = accessToken ? { 'Authorization': 'Bearer ' + accessToken } : {};
-
   try {
     if (!syncFileId) {
       const q = encodeURIComponent(`'${rootId}' in parents and name = 'neon_active_queue.json' and trashed = false`);
       const res = await fetch(`${G_API}/drive/v3/files?q=${q}&fields=files(id)&key=${SITE_CONFIG.googleDrive.apiKey}`, { headers: authHeaders });
       const data = await res.json();
-      if (data.files && data.files.length > 0) {
-        syncFileId = data.files.at(0).id;
-      }
+      if (data.files && data.files.length > 0) syncFileId = data.files.at(0).id;
     }
-
     if (syncFileId) {
       const fetchUrl = accessToken
         ? `${G_API}/drive/v3/files/${syncFileId}?alt=media`
         : `${G_API}/drive/v3/files/${syncFileId}?alt=media&key=${SITE_CONFIG.googleDrive.apiKey}&t=${Date.now()}`;
-
       const fileRes = await fetch(fetchUrl, { headers: authHeaders, cache: 'no-store' });
       if (!fileRes.ok) return;
       const state = await fileRes.json();
-
       if (state && state.custId && state.custId !== currentCustomerFolderId) {
         masterFolderId = state.eventId;
         masterFolderName = state.eventName;
         currentCustomerFolderId = state.custId;
         currentCustomerName = state.custName;
-
         const url = 'https://drive.' + 'google.com' + '/drive/folders/' + currentCustomerFolderId;
         document.getElementById('activeCustomerTitle').textContent = `อัลบั้มซิงก์จากมือถือ: ${currentCustomerName}`;
         document.getElementById('customerQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
@@ -162,7 +152,6 @@ async function pullActiveQueueFromDrive() {
     }
   } catch (e) {}
 }
-
 setInterval(pullActiveQueueFromDrive, 2500);
 
 async function loadEventsIntoDrawer() {
@@ -191,7 +180,6 @@ async function onSelectEventDrawer() {
   const eventId = sel.value;
   const custRow = document.getElementById('customerDrawerRow');
   if (!eventId) { custRow.classList.add('hidden'); return; }
-
   masterFolderId = eventId;
   masterFolderName = sel.options[sel.selectedIndex].text;
   localStorage.setItem('neon_master_folder_id', masterFolderId);
@@ -241,7 +229,7 @@ function confirmSelectOldCustomer() {
 }
 
 async function createDriveFolder(name, parentId = null) {
-  if (!accessToken) { alert('กรุณากดปุ่ม "เชื่อมต่อ Google Drive" มุมบนขวาก่อนครับ'); return null; }
+  if (!accessToken) { alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนครับ'); return null; }
   const metadata = { name: name, mimeType: 'application/vnd.google-apps.folder' };
   if (parentId) metadata.parents = [parentId];
   const res = await fetch(G_API + '/drive/v3/files', {
@@ -262,9 +250,6 @@ async function createDriveFolder(name, parentId = null) {
 async function createMasterEvent() {
   const name = document.getElementById('eventNameInput').value.trim();
   if (!name) return alert('กรุณาตั้งชื่อโฟลเดอร์งานหลักก่อนครับ');
-  if (masterFolderId && name.toLowerCase() === masterFolderName.toLowerCase()) {
-    return alert(`โฟลเดอร์งานหลักชื่อ "${name}" ถูกสร้างไว้แล้วครับ\nหากต้องการสร้างงานใหม่ กรุณาพิมพ์ชื่อโฟลเดอร์ใหม่ที่ไม่ซ้ำเดิม`);
-  }
   const rootId = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.googleDrive.rootEventsFolderId) ? SITE_CONFIG.googleDrive.rootEventsFolderId : null;
   const id = await createDriveFolder(name, rootId);
   if (id) {
@@ -276,7 +261,6 @@ async function createMasterEvent() {
     localStorage.setItem('neon_queue_num', '1');
     currentCustomerFolderId = '';
     document.getElementById('customerQrBox').classList.add('hidden');
-
     const url = 'https://drive.' + 'google.com' + '/drive/folders/' + id;
     document.getElementById('masterEventTitle').textContent = `งานหลักปัจจุบัน: ${name}`;
     document.getElementById('masterQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(url);
@@ -289,12 +273,9 @@ async function createMasterEvent() {
 }
 
 async function createCustomerFolder() {
-  if (!masterFolderId) {
-    return alert('⚠️ ยังไม่ได้เลือกหรือสร้าง "โฟลเดอร์งานหลัก" ครับ\nกรุณาเลือกงานจากลิ้นชัก หรือสร้างงานหลักใหม่ก่อน');
-  }
+  if (!masterFolderId) return alert('⚠️ กรุณาเลือกงานจากลิ้นชัก หรือสร้างงานหลักใหม่ก่อนครับ');
   const name = document.getElementById('customerNameInput').value.trim();
   if (!name) return alert('กรุณาพิมพ์ชื่อลูกค้าก่อนครับ');
-  
   const formattedName = String(queueNumber).padStart(2, '0') + '_' + name;
   const id = await createDriveFolder(formattedName, masterFolderId);
   if (id) {
@@ -303,7 +284,6 @@ async function createCustomerFolder() {
     currentCustomerFolderId = id;
     currentCustomerName = formattedName;
     toggleQrDrawer('masterQrBody', 'masterQrArrow', false);
-
     const url = 'https://drive.' + 'google.com' + '/drive/folders/' + id;
     document.getElementById('activeCustomerTitle').textContent = `อัลบั้มปัจจุบัน: ${formattedName}`;
     document.getElementById('customerQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
@@ -313,7 +293,6 @@ async function createCustomerFolder() {
     log(`✅ พร้อมรับรูปสำหรับ "${formattedName}"`);
     broadcastActiveQueue(masterFolderId, masterFolderName, id, formattedName);
     onSelectEventDrawer();
-
   }
 }
 
@@ -321,61 +300,33 @@ async function startWatchingFolder() {
   if (!('showDirectoryPicker' in window)) return alert('กรุณาใช้ Google Chrome หรือ Edge บนคอมพิวเตอร์ครับ');
   try {
     dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-    document.getElementById('watchStatus').textContent = `สถานะ: 🟢 กำลังเฝ้าดูโฟลเดอร์ "${dirHandle.name}"`;
+    document.getElementById('watchStatus').textContent = `สถานะโฟลเดอร์: 🟢 กำลังเฝ้าดู "${dirHandle.name}"`;
     document.getElementById('watchStatus').style.color = '#10b981';
     document.getElementById('clearFolderBtn').classList.remove('hidden');
-
-    // ตรวจสอบไฟล์ภาพที่ตกค้างอยู่ก่อนหน้าในโฟลเดอร์นี้
     const leftoverFiles = [];
     for await (const entry of dirHandle.values()) {
-      if (entry.kind === 'file' && /\.(jpg|jpeg|png)$/i.test(entry.name)) {
-        leftoverFiles.push(entry.name);
-      }
+      if (entry.kind === 'file' && /\.(jpg|jpeg|png)$/i.test(entry.name)) leftoverFiles.push(entry.name);
     }
-
     if (leftoverFiles.length > 0) {
-      const wantClear = confirm(`⚠️ พบไฟล์ภาพตกค้างอยู่ในโฟลเดอร์ "${dirHandle.name}" จำนวน ${leftoverFiles.length} ไฟล์\n\nต้องการ "ลบไฟล์ตกค้างทั้งหมด" เพื่อเคลียร์พื้นที่และป้องกันรูปปนกับคิวใหม่หรือไม่?\n(กด OK เพื่อลบทั้งหมด / กด Cancel เพื่อเก็บไว้และข้ามไม่อัปโหลดไฟล์เก่าเหล่านี้)`);
-      if (wantClear) {
-        for (const fName of leftoverFiles) {
-          try {
-            await dirHandle.removeEntry(fName);
-            log(`🧹 ล้างไฟล์ตกค้างแล้ว: ${fName}`);
-          } catch (e) {}
-        }
-        alert(`ล้างไฟล์ตกค้างจำนวน ${leftoverFiles.length} ไฟล์เรียบร้อย! โฟลเดอร์พร้อมรับภาพใหม่แล้วครับ`);
+      if (confirm(`⚠️ พบไฟล์ภาพตกค้าง ${leftoverFiles.length} ไฟล์ ต้องการลบออกทั้งหมดก่อนเริ่มงานหรือไม่?`)) {
+        for (const fName of leftoverFiles) { try { await dirHandle.removeEntry(fName); log(`🧹 ล้างไฟล์ตกค้าง: ${fName}`); } catch (e) {} }
       } else {
-        // บันทึกชื่อไฟล์เก่าเข้า processedFiles เพื่อไม่ให้ระบบดูดรูปเก่าไปปนกับลูกค้าคนถัดไป
         leftoverFiles.forEach(fName => processedFiles.add(fName));
-        log(`ℹ️ ข้ามไฟล์เก่า ${leftoverFiles.length} ไฟล์ (จะไม่อัปโหลดไฟล์ชุดนี้)`);
       }
     }
-
     log(`เริ่มเฝ้าดูโฟลเดอร์: ${dirHandle.name}`);
     setInterval(scanFolderForNewPhotos, 2000);
-  } catch (err) {
-    log('ยกเลิกการเลือกโฟลเดอร์');
-  }
+  } catch (err) {}
 }
 
 async function manualClearFolder() {
-  if (!dirHandle) return alert('กรุณาเลือกโฟลเดอร์ก่อนครับ');
-  const targets = [];
+  if (!dirHandle) return;
   for await (const entry of dirHandle.values()) {
     if (entry.kind === 'file' && /\.(jpg|jpeg|png)$/i.test(entry.name)) {
-      targets.push(entry.name);
+      try { await dirHandle.removeEntry(entry.name); processedFiles.delete(entry.name); log(`🧹 ลบไฟล์: ${entry.name}`); } catch (e) {}
     }
   }
-  if (targets.length === 0) return alert('ไม่มีไฟล์ภาพตกค้างในโฟลเดอร์นี้ครับ');
-  if (!confirm(`ยืนยันการลบไฟล์ภาพทั้งหมด ${targets.length} ไฟล์ในโฟลเดอร์ "${dirHandle.name}" ใช่หรือไม่?`)) return;
-
-  for (const fName of targets) {
-    try {
-      await dirHandle.removeEntry(fName);
-      processedFiles.delete(fName);
-      log(`🧹 ลบไฟล์ออกจากเครื่องแล้ว: ${fName}`);
-    } catch (e) {}
-  }
-  alert('ล้างไฟล์ในโฟลเดอร์เรียบร้อยทั้งหมดแล้วครับ!');
+  alert('ล้างไฟล์ในโฟลเดอร์เรียบร้อย!');
 }
 
 async function scanFolderForNewPhotos() {
@@ -389,182 +340,10 @@ async function scanFolderForNewPhotos() {
   }
 }
 
-async function uploadOriginalFile(file, fileName, targetFolderId, albumTag) {
-  log(`⬆️ กำลังอัปโหลด: ${fileName}...`);
-  const form = new FormData();
-  form.append('metadata', new Blob([JSON.stringify({ name: fileName, parents: [targetFolderId] })], { type: 'application/json' }));
-  form.append('file', file);
-  try {
-    const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', {
-      method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form
-    });
-    const data = await res.json();
-    if (data.id) {
-      log(`✅ อัปโหลดสำเร็จ: ${fileName} -> [${albumTag}]`);
-      // ตั้งเวลาลบไฟล์สำเนาในเครื่องอัตโนมัติในอีก 5 นาที (เฉพาะไฟล์ที่ขึ้น Drive สำเร็จแล้วเท่านั้น)
-      if (document.getElementById('autoDeleteChk').checked) {
-        setTimeout(async () => {
-          if (!dirHandle) return;
-          try {
-            await dirHandle.removeEntry(fileName);
-            log(`🧹 ลบไฟล์สำเนาอัตโนมัติ (ครบ 5 นาที): ${fileName}`);
-          } catch (e) {}
-        }, 5 * 60 * 1000);
-      }
-    } else {
-      processedFiles.delete(fileName);
-    }
-
-  } catch (e) { processedFiles.delete(fileName); }
-}
-
-async function executeAutoCleanup(albumTag) {
-  if (!dirHandle) return;
-  const targets = pendingCleanup.filter(item => item.albumTag === albumTag);
-  for (const item of targets) {
-    try { await dirHandle.removeEntry(item.fileName); log(`🧹 ลบไฟล์ในเครื่องแล้ว: ${item.fileName}`); } catch (e) {}
-  }
-  pendingCleanup = pendingCleanup.filter(item => item.albumTag !== albumTag);
-}
-
-let driveQrVaultList = [];
-
-// ดึงรายชื่อและรูป QR Code (รองรับ .svg, .png, .jpg) จากโฟลเดอร์ NEON_QR_VAULT บน Drive อัตโนมัติ
-async function loadQrVaultFromDrive() {
-  const vaultId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.qrVaultFolderId : '';
-  const listEl = document.getElementById('vaultList');
-  if (!vaultId) return;
-
-  listEl.innerHTML = `<div style="font-size:12px; color:#94a3b8;">กำลังโหลดรายการ QR Code จาก Drive...</div>`;
-  const q = encodeURIComponent(`'${vaultId}' in parents and (mimeType contains 'image/' or name contains '.svg') and trashed = false`);
-  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name,mimeType)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`;
-
-  try {
-    const res = await fetch(url);
-    const data = await res.json();
-    driveQrVaultList = (data.files || []).map(f => ({
-      id: f.id,
-      // ตัดนามสกุลไฟล์ (.svg, .png, .jpg) ออกจากชื่ออัตโนมัติ
-      title: f.name.replace(/\.(svg|png|jpg|jpeg|webp)$/i, ''),
-      img: 'https://drive.' + 'google.com' + '/thumbnail?id=' + f.id + '&sz=w600'
-    }));
-    renderVault();
-  } catch (e) {
-    listEl.innerHTML = `<div style="font-size:12px; color:#ef4444;">โหลดคลัง QR ไม่สำเร็จ กรุณาเช็กการเชื่อมต่อ</div>`;
-  }
-}
-
-// อัปโหลดรูป QR Code ใหม่จากหน้าเว็บ Admin ขึ้นโฟลเดอร์ NEON_QR_VAULT บน Drive โดยตรง
-async function addQrVault() {
-  if (!accessToken) return alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนอัปโหลด QR ครับ');
-  const title = document.getElementById('vaultName').value.trim();
-  const file = document.getElementById('vaultFile').files.at(0);
-  if (!title || !file) return alert('กรุณาใส่ชื่อและเลือกรูป QR Code ครับ');
-
-  const vaultId = SITE_CONFIG.googleDrive.qrVaultFolderId;
-  const ext = file.name.split('.').pop() || 'png';
-  const uploadName = `${title}.${ext}`;
-
-  log(`⬆️ กำลังเพิ่ม QR "${title}" ขึ้น Google Drive...`);
-  const form = new FormData();
-  form.append('metadata', new Blob([JSON.stringify({ name: uploadName, parents: [vaultId] })], { type: 'application/json' }));
-  form.append('file', file);
-
-  try {
-    const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', {
-      method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form
-    });
-    const data = await res.json();
-    if (data.id) {
-      // เปิดสิทธิ์ Public ให้ไฟล์ใหม่เพื่อให้ทุกเครื่องโหลดภาพได้ทันที
-      await fetch(G_API + '/drive/v3/files/' + data.id + '/permissions', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'reader', type: 'anyone' })
-      });
-      document.getElementById('vaultName').value = '';
-      document.getElementById('vaultFile').value = '';
-      openVaultIndex = -1;
-      log(`✅ เพิ่ม QR "${title}" เรียบร้อย (ซิงก์ทุกเครื่องแล้ว)`);
-      loadQrVaultFromDrive();
-    }
-  } catch (e) {
-    alert('อัปโหลด QR ไม่สำเร็จ กรุณาลองใหม่');
-  }
-}
-
-function toggleVaultItem(idx) {
-  openVaultIndex = (openVaultIndex === idx) ? -1 : idx;
-  renderVault();
-}
-
-function renderVault() {
-  const kw = document.getElementById('vaultSearch').value.toLowerCase();
-  const list = document.getElementById('vaultList');
-  list.innerHTML = '';
-
-  if (driveQrVaultList.length === 0) {
-    list.innerHTML = `<div style="font-size:12px; color:#94a3b8;">ยังไม่มีรูป QR Code ในโฟลเดอร์ NEON_QR_VAULT</div>`;
-    return;
-  }
-
-  driveQrVaultList.forEach((item, idx) => {
-    if (!item.title.toLowerCase().includes(kw)) return;
-    const isOpen = (openVaultIndex === idx);
-    list.innerHTML += `
-      <div class="vault-drawer">
-        <div class="vault-head" onclick="toggleVaultItem(${idx})">
-          <span>📱 ${item.title}</span>
-          <span style="font-size:12px; color:#94a3b8;">${isOpen ? '▲ พับเก็บ' : '▼ กดแสดง QR'}</span>
-        </div>
-        <div class="vault-body ${isOpen ? '' : 'hidden'}">
-          <img src="${item.img}" referrerpolicy="no-referrer" style="width:200px; height:200px; object-fit:contain; background:#fff; padding:8px; border-radius:8px;">
-          <div style="margin-top:10px;">
-            <button type="button" onclick="deleteVault('${item.id}', '${item.title}')" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR นี้ออกจาก Drive</button>
-          </div>
-        </div>
-      </div>`;
-  });
-}
-
-async function deleteVault(fileId, title) {
-  if (!accessToken) return alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนลบไฟล์ครับ');
-  if (!confirm(`ต้องการลบ QR "${title}" ออกจาก Google Drive ใช่ไหมครับ?`)) return;
-  try {
-    await fetch(G_API + '/drive/v3/files/' + fileId, {
-      method: 'DELETE',
-      headers: { 'Authorization': 'Bearer ' + accessToken }
-    });
-    openVaultIndex = -1;
-    log(`🗑️ ลบ QR "${title}" เรียบร้อยแล้ว`);
-    loadQrVaultFromDrive();
-  } catch (e) {
-    alert('ลบไฟล์ไม่สำเร็จ');
-  }
-}
-
-function saveLogo() {
-  const file = document.getElementById('logoInput').files[0];
-  if (!file) return alert('กรุณาเลือกไฟล์รูปโลโก้ก่อนครับ');
-  const reader = new FileReader();
-  reader.onload = (e) => { localStorage.setItem('neon_custom_logo', e.target.result); alert('อัปเดตโลโก้เรียบร้อย!'); };
-  reader.readAsDataURL(file);
-}
-
-function clearLogo() { localStorage.removeItem('neon_custom_logo'); alert('ล้างโลโก้แล้ว'); }
-
-function savePortfolioFolder() {
-  let val = document.getElementById('portfolioFolderInput').value.trim();
-  const match = val.match(/folders\/([a-zA-Z0-9_-]+)/);
-  if (match) val = match[1];
-  localStorage.setItem('neon_portfolio_folder_id', val);
-  document.getElementById('portfolioFolderInput').value = val;
-  alert('บันทึก Folder ID ผลงานเรียบร้อย: ' + val);
-}
-
-function toggleSystemStatus(closed) {
-  const msg = document.getElementById('statusMsgInput').value.trim();
-  localStorage.setItem('neon_system_closed', closed ? 'true' : 'false');
-  if (msg) localStorage.setItem('neon_system_msg', msg);
-  alert(closed ? 'เปิดป้ายปิดระบบแล้ว' : 'เปิดเว็บปกติแล้ว');
+async function uploadFromMobileOtg() {
+  if (!accessToken) return alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" ด้านบนขวาก่อนครับ');
+  if (!currentCustomerFolderId) return alert('กรุณาสร้างหรือเลือก "อัลบั้มลูกค้า" ก่อนอัปโหลดรูปครับ');
+  const input = document.getElementById('mobileOtgInput');
+  const files = Array.from(input.files || []);
+  if (files.length === 0) return;
 }

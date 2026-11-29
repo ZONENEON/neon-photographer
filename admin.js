@@ -79,7 +79,7 @@ function connectGoogleDrive() {
 
 let syncFileId = '';
 
-// 1. ฝั่งมือถือ (หรือเครื่องที่กดสั่งงาน): บันทึกคิวลูกค้าปัจจุบันลงไฟล์ซิงก์บน Google Drive
+// 1. ฝั่งมือถือ: บันทึกคิวลูกค้าปัจจุบันลงไฟล์ซิงก์บน Google Drive (พร้อมเปิดสิทธิ์อ่านทันที)
 async function broadcastActiveQueue(eventId, eventName, custId, custName) {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
   if (!accessToken || !rootId) return;
@@ -107,38 +107,46 @@ async function broadcastActiveQueue(eventId, eventName, custId, custName) {
         method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form
       });
       const created = await res.json();
-      if (created.id) syncFileId = created.id;
+      if (created.id) {
+        syncFileId = created.id;
+        // เปิดสิทธิ์อ่านให้ไฟล์ซิงก์ทันทีที่สร้างเสร็จ
+        await fetch(`${G_API}/drive/v3/files/${syncFileId}/permissions`, {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'reader', type: 'anyone' })
+        });
+      }
     }
     log(`📡 ซิงก์คิว "${custName}" ไปยังโน้ตบุ๊กเรียบร้อย`);
   } catch (e) {}
 }
 
-// 2. ฝั่งโน้ตบุ๊กในเป้: ดึงคิวลูกค้าล่าสุดที่มือถือสั่งเปลี่ยนมาอัปเดตอัตโนมัติ
+// 2. ฝั่งโน้ตบุ๊กในเป้: ดึงคิวลูกค้าล่าสุดด้วยสิทธิ์ Drive โดยตรง (เร็วและไม่ติด Cache)
 async function pullActiveQueueFromDrive() {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
   if (!rootId || typeof SITE_CONFIG === 'undefined') return;
 
+  const authHeaders = accessToken ? { 'Authorization': 'Bearer ' + accessToken } : {};
+
   try {
     if (!syncFileId) {
       const q = encodeURIComponent(`'${rootId}' in parents and name = 'neon_active_queue.json' and trashed = false`);
-      const res = await fetch(`${G_API}/drive/v3/files?q=${q}&fields=files(id)&key=${SITE_CONFIG.googleDrive.apiKey}`);
+      const res = await fetch(`${G_API}/drive/v3/files?q=${q}&fields=files(id)&key=${SITE_CONFIG.googleDrive.apiKey}`, { headers: authHeaders });
       const data = await res.json();
       if (data.files && data.files.length > 0) {
         syncFileId = data.files.at(0).id;
-        // เปิดสิทธิ์อ่านให้ไฟล์ซิงก์ (เผื่อยังไม่ได้เปิด)
-        if (accessToken) {
-          await fetch(`${G_API}/drive/v3/files/${syncFileId}/permissions`, {
-            method: 'POST',
-            headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ role: 'reader', type: 'anyone' })
-          });
-        }
       }
     }
 
     if (syncFileId) {
-      const fileRes = await fetch(`${G_API}/drive/v3/files/${syncFileId}?alt=media&key=${SITE_CONFIG.googleDrive.apiKey}&t=${Date.now()}`);
+      const fetchUrl = accessToken
+        ? `${G_API}/drive/v3/files/${syncFileId}?alt=media`
+        : `${G_API}/drive/v3/files/${syncFileId}?alt=media&key=${SITE_CONFIG.googleDrive.apiKey}&t=${Date.now()}`;
+
+      const fileRes = await fetch(fetchUrl, { headers: authHeaders, cache: 'no-store' });
+      if (!fileRes.ok) return;
       const state = await fileRes.json();
+
       if (state && state.custId && state.custId !== currentCustomerFolderId) {
         masterFolderId = state.eventId;
         masterFolderName = state.eventName;
@@ -155,7 +163,7 @@ async function pullActiveQueueFromDrive() {
   } catch (e) {}
 }
 
-setInterval(pullActiveQueueFromDrive, 3000);
+setInterval(pullActiveQueueFromDrive, 2500);
 
 async function loadEventsIntoDrawer() {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';

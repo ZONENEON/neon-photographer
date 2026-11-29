@@ -267,10 +267,21 @@ function filterAlbums() {
 }
 
 function syncAdmin() {
-  const logo = localStorage.getItem('neon_custom_logo');
-  document.getElementById('navLogoImg').src = logo || '';
-  document.getElementById('navLogoImg').classList.toggle('hidden', !logo);
-  document.getElementById('navLogoPlaceholder').classList.toggle('hidden', !!logo);
+  const logoImg = document.getElementById('navLogoImg');
+  const logoPlaceholder = document.getElementById('navLogoPlaceholder');
+  const savedLogo = localStorage.getItem('neon_custom_logo');
+
+  // ดึงโลโก้ที่อัปโหลดไว้ในเครื่อง หรือดึงไฟล์ logo.png หลักจากบน GitHub ให้แสดงทุกเครื่อง
+  logoImg.src = savedLogo || './logo.png';
+  logoImg.onload = () => {
+    logoImg.classList.remove('hidden');
+    logoPlaceholder.classList.add('hidden');
+  };
+  logoImg.onerror = () => {
+    logoImg.classList.add('hidden');
+    logoPlaceholder.classList.remove('hidden');
+  };
+
   const closed = localStorage.getItem('neon_system_closed') === 'true';
   const msg = localStorage.getItem('neon_system_msg');
   if (msg) document.getElementById('statusMsgDisplay').textContent = msg;

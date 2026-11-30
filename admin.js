@@ -453,8 +453,9 @@ function closePresetStudio() { document.getElementById('presetStudioModal').clas
 function resetPresetSliders() { document.getElementById('slBright').value = 100; document.getElementById('slContrast').value = 100; document.getElementById('slSat').value = 100; document.getElementById('slWarm').value = 0; document.getElementById('slGlow').value = 0; updatePresetPreview(); }
 function loadSampleImageToStudio() {
   const input = document.getElementById('presetSampleFile');
-  const file = input && input.files ? input.files.at(0) : null;
+  const file = (input && input.files && input.files.length > 0) ? input.files[0] : null;
   if (!file) return;
+
   const imgUrl = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
@@ -466,6 +467,7 @@ function loadSampleImageToStudio() {
   img.onerror = () => alert('เบราว์เซอร์ไม่รองรับไฟล์ภาพนี้ กรุณาเลือกไฟล์ .JPG หรือ .PNG ครับ');
   img.src = imgUrl;
 }
+
 
 // ผูกตัวดักจับการเลือกไฟล์โดยตรงอีกชั้น (กันพลาด)
 const sampleInputEl = document.getElementById('presetSampleFile');

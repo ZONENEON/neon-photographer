@@ -11,7 +11,7 @@ const SITE_CONFIG = {
         phone: "0938604105"
     },
     googleDrive: {
-        apiKey: "AIzaSyDfIV99VZBR4Fgcy5PzBIaQF0lPHGFg278",
+        apiKey: "AIzaSyDfIV99VZBR4Fgcy5PzBlaQF0lPHGFg278",
         clientId: "531124928763-cmr3kmhuto1vdmt8eajjk2ump8ms4017" + ".apps." + "googleusercontent.com",
         rootEventsFolderId: "1quRcsIxbJLr_xDQe1KUUIV9uqqBdbO9Z",
         portfolioFolderId: "1wkzOMfNF1YGWyp5sFibJXJk9GhS0579M",

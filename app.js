@@ -574,19 +574,9 @@ function initCircuitTraceEffect() {
 }
 
 initCircuitTraceEffect();
-const prevFilterAlbums = filterAlbums;
-filterAlbums = function() {
-  prevFilterAlbums();
-  initCircuitTraceEffect();
-};
 
-// เรียกใช้งานกับกล่องที่มีอยู่เดิม และกล่องอัลบั้มที่โหลดใหม่จาก Google Drive
-initCyberMeshEffect();
-const originalFilterAlbums = filterAlbums;
-filterAlbums = function() {
-  originalFilterAlbums();
-  initCyberMeshEffect();
-};
+const circuitObserver = new MutationObserver(() => initCircuitTraceEffect());
+circuitObserver.observe(document.body, { childList: true, subtree: true });
 
 syncAdmin();
 fetchPortfolioSlides();

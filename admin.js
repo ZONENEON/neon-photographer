@@ -454,9 +454,15 @@ function resetPresetSliders() { document.getElementById('slBright').value = 100;
 function loadSampleImageToStudio() {
   const file = document.getElementById('presetSampleFile').files.at(0);
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (e) => { const img = new Image(); img.onload = () => { studioSampleImg = img; document.getElementById('previewHint').classList.add('hidden'); updatePresetPreview(); }; img.src = e.target.result; };
-  reader.readAsDataURL(file);
+  const imgUrl = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    studioSampleImg = img;
+    document.getElementById('previewHint').classList.add('hidden');
+    updatePresetPreview();
+    URL.revokeObjectURL(imgUrl);
+  };
+  img.src = imgUrl;
 }
 function getCurrentSliderValues() { return { bright: parseInt(document.getElementById('slBright').value), contrast: parseInt(document.getElementById('slContrast').value), sat: parseInt(document.getElementById('slSat').value), warm: parseInt(document.getElementById('slWarm').value), glow: parseInt(document.getElementById('slGlow').value) }; }
 function drawProcessedCanvas(canvas, img, cfg) {

@@ -473,37 +473,42 @@ function loadSampleImageToStudio() {
   img.src = imgUrl;
 }
 async function loadLatestCameraPhotoToStudio() {
+  if (!accessToken) {
+    return alert('⚠️ กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" ด้านบนขวาก่อนครับ');
+  }
+  if (!currentCustomerFolderId) {
+    return alert('⚠️ กรุณาเลือกหรือสร้าง "อัลบั้มลูกค้า" ก่อนครับ ระบบจึงจะรู้ว่าต้องดึงภาพล่าสุดจากอัลบั้มไหน');
+  }
+
+  const btn = event.target;
+  const originalText = btn.textContent;
+  btn.textContent = '⏳ กำลังดึงภาพล่าสุด...';
+  btn.disabled = true;
+
   try {
-    if (!dirHandle) {
-      if (!('showDirectoryPicker' in window)) return alert('กรุณาใช้ Chrome หรือ Edge บนคอมพิวเตอร์ครับ');
-      dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-      const statusEl = document.getElementById('watchStatus');
-      if (statusEl) {
-        statusEl.textContent = `สถานะโฟลเดอร์: 🟢 กำลังเฝ้าดู "${dirHandle.name}"`;
-        statusEl.style.color = '#10b981';
-      }
-      document.getElementById('clearFolderBtn')?.classList.remove('hidden');
-      setInterval(scanFolderForNewPhotos, 2000);
+    // ค้นหาไฟล์ภาพล่าสุด (เรียงตามเวลาที่สร้างล่าสุด) ในอัลบั้มลูกค้าปัจจุบัน
+    const q = encodeURIComponent(`'${currentCustomerFolderId}' in parents and mimeType contains 'image/' and trashed = false`);
+    const url = `${G_API}/drive/v3/files?q=${q}&orderBy=createdTime desc&pageSize=1&fields=files(id,name)&key=${SITE_CONFIG.googleDrive.apiKey}`;
+    
+    const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + accessToken } });
+    const data = await res.json();
+
+    if (!data.files || data.files.length === 0) {
+      alert(`❌ ยังไม่มีไฟล์รูปภาพในอัลบั้ม "${currentCustomerName}" ครับ\nลองถ่ายและอัปโหลดขึ้น Drive อย่างน้อย 1 รูปก่อนนะครับ`);
+      return;
     }
 
-    let targetFile = null;
-    let newestTime = 0;
+    const latestFile = data.files[0];
+    // ดึงข้อมูลไฟล์ภาพจริงจาก Google Drive (รองรับการนำมาแต่งสีบน Canvas โดยไม่ติดปัญหา Cross-Origin)
+    const imgRes = await fetch(`${G_API}/drive/v3/files/${latestFile.id}?alt=media`, {
+      headers: { 'Authorization': 'Bearer ' + accessToken }
+    });
+    
+    if (!imgRes.ok) throw new Error('ไม่สามารถดาวน์โหลดไฟล์ภาพจาก Drive ได้');
 
-    for await (const entry of dirHandle.values()) {
-      if (entry.kind === 'file' && /\.(jpg|jpeg|png)$/i.test(entry.name)) {
-        const f = await entry.getFile();
-        if (f.lastModified >= newestTime) {
-          newestTime = f.lastModified;
-          targetFile = f;
-        }
-      }
-    }
-
-    if (!targetFile) {
-      return alert(`ไม่พบไฟล์รูปภาพ (.JPG / .PNG) ในโฟลเดอร์ "${dirHandle.name}" ครับ\nลองกดชัตเตอร์ถ่าย 1 รูปแล้วกดปุ่มนี้อีกครั้งครับ`);
-    }
-
-    const imgUrl = URL.createObjectURL(targetFile);
+    const blob = await imgRes.blob();
+    const imgUrl = URL.createObjectURL(blob);
+    
     const img = new Image();
     img.onload = () => {
       studioSampleImg = img;
@@ -512,10 +517,15 @@ async function loadLatestCameraPhotoToStudio() {
       updatePresetPreview();
     };
     img.src = imgUrl;
+
   } catch (err) {
-    console.error(err);
+    alert('เกิดข้อผิดพลาดในการดึงภาพ: ' + err.message);
+  } finally {
+    btn.textContent = originalText;
+    btn.disabled = false;
   }
 }
+
 
 // ผูกตัวดักจับการเลือกไฟล์โดยตรงอีกชั้น (กันพลาด)
 const sampleInputEl = document.getElementById('presetSampleFile');

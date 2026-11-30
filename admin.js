@@ -452,18 +452,25 @@ function openPresetStudio() { document.getElementById('presetStudioModal').class
 function closePresetStudio() { document.getElementById('presetStudioModal').classList.add('hidden'); }
 function resetPresetSliders() { document.getElementById('slBright').value = 100; document.getElementById('slContrast').value = 100; document.getElementById('slSat').value = 100; document.getElementById('slWarm').value = 0; document.getElementById('slGlow').value = 0; updatePresetPreview(); }
 function loadSampleImageToStudio() {
-  const file = document.getElementById('presetSampleFile').files.at(0);
+  const input = document.getElementById('presetSampleFile');
+  const file = input && input.files ? input.files.at(0) : null;
   if (!file) return;
   const imgUrl = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
     studioSampleImg = img;
-    document.getElementById('previewHint').classList.add('hidden');
+    const hint = document.getElementById('previewHint');
+    if (hint) hint.classList.add('hidden');
     updatePresetPreview();
-    URL.revokeObjectURL(imgUrl);
   };
+  img.onerror = () => alert('เบราว์เซอร์ไม่รองรับไฟล์ภาพนี้ กรุณาเลือกไฟล์ .JPG หรือ .PNG ครับ');
   img.src = imgUrl;
 }
+
+// ผูกตัวดักจับการเลือกไฟล์โดยตรงอีกชั้น (กันพลาด)
+const sampleInputEl = document.getElementById('presetSampleFile');
+if (sampleInputEl) sampleInputEl.addEventListener('change', loadSampleImageToStudio);
+
 function getCurrentSliderValues() { return { bright: parseInt(document.getElementById('slBright').value), contrast: parseInt(document.getElementById('slContrast').value), sat: parseInt(document.getElementById('slSat').value), warm: parseInt(document.getElementById('slWarm').value), glow: parseInt(document.getElementById('slGlow').value) }; }
 function drawProcessedCanvas(canvas, img, cfg, isPreview = false) {
   const ctx = canvas.getContext('2d');

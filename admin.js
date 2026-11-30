@@ -465,21 +465,34 @@ function loadSampleImageToStudio() {
   img.src = imgUrl;
 }
 function getCurrentSliderValues() { return { bright: parseInt(document.getElementById('slBright').value), contrast: parseInt(document.getElementById('slContrast').value), sat: parseInt(document.getElementById('slSat').value), warm: parseInt(document.getElementById('slWarm').value), glow: parseInt(document.getElementById('slGlow').value) }; }
-function drawProcessedCanvas(canvas, img, cfg) {
+function drawProcessedCanvas(canvas, img, cfg, isPreview = false) {
   const ctx = canvas.getContext('2d');
-  canvas.width = img.naturalWidth || img.width;
-  canvas.height = img.naturalHeight || img.height;
+  let targetW = img.naturalWidth || img.width;
+  let targetH = img.naturalHeight || img.height;
+
+  // ถ้าเป็นภาพตัวอย่างในหน้าต่าง Studio ให้ย่อขนาดให้พอดีกรอบ (กันจอดำจากไฟล์ 24MP ใหญ่เกินไป)
+  if (isPreview && targetW > 900) {
+    const scale = 900 / targetW;
+    targetW = 900;
+    targetH = Math.round(targetH * scale);
+  }
+
+  canvas.width = targetW;
+  canvas.height = targetH;
+
   ctx.filter = `brightness(${cfg.bright}%) contrast(${cfg.contrast}%) saturate(${cfg.sat}%) sepia(${cfg.warm}%)`;
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+
   if (cfg.glow > 0) {
     ctx.save();
-    ctx.filter = `blur(${Math.max(4, Math.round(canvas.width * 0.008))}px) brightness(106%)`;
+    ctx.filter = `blur(${Math.max(3, Math.round(targetW * 0.008))}px) brightness(106%)`;
     ctx.globalAlpha = cfg.glow / 150;
     ctx.globalCompositeOperation = 'screen';
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, targetW, targetH);
     ctx.restore();
   }
 }
+
 function updatePresetPreview() {
   const cfg = getCurrentSliderValues();
   document.getElementById('valBright').textContent = cfg.bright + '%';
@@ -487,7 +500,7 @@ function updatePresetPreview() {
   document.getElementById('valSat').textContent = cfg.sat + '%';
   document.getElementById('valWarm').textContent = '+' + cfg.warm;
   document.getElementById('valGlow').textContent = cfg.glow + '%';
-  if (studioSampleImg) drawProcessedCanvas(document.getElementById('presetPreviewCanvas'), studioSampleImg, cfg);
+  if (studioSampleImg) drawProcessedCanvas(document.getElementById('presetPreviewCanvas'), studioSampleImg, cfg, true);
 }
 function saveNewPreset() {
   const name = document.getElementById('newPresetName').value.trim();

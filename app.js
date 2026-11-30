@@ -161,14 +161,9 @@ let portfolioBatch = [];
 let slideIndex = 0;
 
 async function fetchPortfolioSlides() {
-  // ล้างค่าเก่าที่อาจเก็บเป็น URL เต็มออกอัตโนมัติ (ไม่ใช้เครื่องหมายวงเล็บเหลี่ยม)
-  let savedId = localStorage.getItem('neon_portfolio_folder_id') || '';
-  if (savedId.includes('folders/')) {
-    savedId = savedId.split('folders/').pop().split('?').shift().split('/').shift();
-    localStorage.setItem('neon_portfolio_folder_id', savedId);
-  }
-
-  const folderId = savedId || ((typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.portfolioFolderId : '');
+    const folderId = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.googleDrive.portfolioFolderId)
+    ? SITE_CONFIG.googleDrive.portfolioFolderId
+    : localStorage.getItem('neon_portfolio_folder_id');
   if (!folderId || typeof SITE_CONFIG === 'undefined') return;
 
   const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed = false`);
@@ -353,18 +348,16 @@ function filterAlbums() {
 function updateNavLogo() {
   const logoImg = document.getElementById('navLogoImg');
   const logoPlaceholder = document.getElementById('navLogoPlaceholder');
+  if (!logoImg || !logoPlaceholder) return;
+
   const isDark = document.documentElement.classList.contains('dark');
   const targetSrc = isDark ? './logo.png' : './logo-light.png';
 
-  if (logoImg.getAttribute('data-current-src') === targetSrc) return;
-
   logoImg.onload = () => {
-    logoImg.setAttribute('data-current-src', targetSrc);
     logoImg.classList.remove('hidden');
     logoPlaceholder.classList.add('hidden');
   };
   logoImg.onerror = () => {
-    // หากยังไม่ได้อัปโหลด logo-light.png ให้ดึง logo.png หลักมาแสดงสำรองก่อน
     if (targetSrc !== './logo.png') {
       logoImg.src = './logo.png';
     } else {
@@ -372,8 +365,15 @@ function updateNavLogo() {
       logoPlaceholder.classList.remove('hidden');
     }
   };
-  logoImg.src = targetSrc;
+
+  if (!logoImg.src.endsWith(targetSrc.replace('./', ''))) {
+    logoImg.src = targetSrc;
+  } else if (logoImg.complete && logoImg.naturalWidth > 0) {
+    logoImg.classList.remove('hidden');
+    logoPlaceholder.classList.add('hidden');
+  }
 }
+
 
 function syncAdmin() {
   updateNavLogo();

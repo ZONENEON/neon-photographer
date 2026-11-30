@@ -472,7 +472,50 @@ function loadSampleImageToStudio() {
   img.onerror = () => alert('เบราว์เซอร์ไม่รองรับไฟล์ภาพนี้ กรุณาเลือกไฟล์ .JPG หรือ .PNG ครับ');
   img.src = imgUrl;
 }
+async function loadLatestCameraPhotoToStudio() {
+  try {
+    if (!dirHandle) {
+      if (!('showDirectoryPicker' in window)) return alert('กรุณาใช้ Chrome หรือ Edge บนคอมพิวเตอร์ครับ');
+      dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      const statusEl = document.getElementById('watchStatus');
+      if (statusEl) {
+        statusEl.textContent = `สถานะโฟลเดอร์: 🟢 กำลังเฝ้าดู "${dirHandle.name}"`;
+        statusEl.style.color = '#10b981';
+      }
+      document.getElementById('clearFolderBtn')?.classList.remove('hidden');
+      setInterval(scanFolderForNewPhotos, 2000);
+    }
 
+    let targetFile = null;
+    let newestTime = 0;
+
+    for await (const entry of dirHandle.values()) {
+      if (entry.kind === 'file' && /\.(jpg|jpeg|png)$/i.test(entry.name)) {
+        const f = await entry.getFile();
+        if (f.lastModified >= newestTime) {
+          newestTime = f.lastModified;
+          targetFile = f;
+        }
+      }
+    }
+
+    if (!targetFile) {
+      return alert(`ไม่พบไฟล์รูปภาพ (.JPG / .PNG) ในโฟลเดอร์ "${dirHandle.name}" ครับ\nลองกดชัตเตอร์ถ่าย 1 รูปแล้วกดปุ่มนี้อีกครั้งครับ`);
+    }
+
+    const imgUrl = URL.createObjectURL(targetFile);
+    const img = new Image();
+    img.onload = () => {
+      studioSampleImg = img;
+      const hint = document.getElementById('previewHint');
+      if (hint) hint.classList.add('hidden');
+      updatePresetPreview();
+    };
+    img.src = imgUrl;
+  } catch (err) {
+    console.error(err);
+  }
+}
 
 // ผูกตัวดักจับการเลือกไฟล์โดยตรงอีกชั้น (กันพลาด)
 const sampleInputEl = document.getElementById('presetSampleFile');

@@ -11,6 +11,7 @@ let openVaultIndex = -1;
 let syncFileId = '';
 let driveQrVaultList = [];
 let studioSampleImg = null;
+let latestCameraFile = null;
 
 const G_API = 'https://www.' + 'googleapis.com';
 
@@ -338,12 +339,16 @@ async function manualClearFolder() {
 }
 
 async function scanFolderForNewPhotos() {
-  if (!dirHandle || !accessToken || !currentCustomerFolderId) return;
+  if (!dirHandle) return;
   for await (const entry of dirHandle.values()) {
     if (entry.kind === 'file' && !processedFiles.has(entry.name) && /\.(jpg|jpeg|png)$/i.test(entry.name)) {
-      processedFiles.add(entry.name);
       const file = await entry.getFile();
-      uploadOriginalFile(file, entry.name, currentCustomerFolderId, currentCustomerName);
+      latestCameraFile = file; // จำไฟล์ภาพล่าสุดที่เพิ่งกดชัตเตอร์ไว้ใช้เทสแสงใน Preset Studio
+
+      if (accessToken && currentCustomerFolderId) {
+        processedFiles.add(entry.name);
+        uploadOriginalFile(file, entry.name, currentCustomerFolderId, currentCustomerName);
+      }
     }
   }
 }

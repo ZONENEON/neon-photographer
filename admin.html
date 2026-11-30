@@ -183,10 +183,13 @@ input[type="text"], select { flex:1; min-width:200px; padding:10px 12px; border-
       <h2 style="margin:0;">🎛️ NEON PRESET STUDIO (ปรับแสง & ผิวเนียน)</h2>
       <button type="button" class="btn-out" onclick="closePresetStudio()">✕ ปิด</button>
     </div>
-    <div class="row">
-          <input type="file" id="presetSampleFile" accept="image/*" onchange="loadSampleImageToStudio()" style="color:#94a3b8; font-size:12px;">
-          <button type="button" class="btn-out" onclick="resetPresetSliders()">รีเซ็ตค่าเริ่มต้น</button>
-    </div>
+
+     <div class="row">
+      <input type="file" id="presetSampleFile" accept="image/*" onchange="loadSampleImageToStudio()" style="color:#94a3b8; font-size:12px;">
+      <button type="button" class="btn btn-green" onclick="loadLatestCameraPhotoToStudio()">📸 ดึงภาพล่าสุดจากกล้อง</button>
+      <button type="button" class="btn-out" onclick="resetPresetSliders()">รีเซ็ตค่าเริ่มต้น</button>
+     </div>
+
     <div class="preview-wrap">
       <canvas id="presetPreviewCanvas"></canvas>
       <div id="previewHint" style="position:absolute; color:#94a3b8; font-size:12px; pointer-events:none;">เลือกรูปภาพตัวอย่างด้านบนเพื่อดูผลลัพธ์แบบเรียลไทม์</div>
@@ -228,7 +231,7 @@ input[type="text"], select { flex:1; min-width:200px; padding:10px 12px; border-
 </div>
 
 <script src="config.js"></script>
-<script src="admin.js?v=4"></script>
+<script src="admin.js?v=5"></script>
 </body>
 </html>
 

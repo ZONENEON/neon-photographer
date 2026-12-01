@@ -102,19 +102,7 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); color:var(--txt)
   box-shadow: 0 0 14px rgba(0, 240, 255, 0.45) !important;
   transform: translateY(-1px);
 }
-.circuit-bg-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
-.box > *:not(.circuit-bg-canvas),
-.btn > *:not(.circuit-bg-canvas) {
-  position: relative;
-  z-index: 2;
-}
+
 /* ตารางอัลบั้มลูกค้าแบบสี่เหลี่ยมจัตุรัส (Square Grid) */
 #albumGrid, #albumsContainer, .album-grid {
   display: grid !important;

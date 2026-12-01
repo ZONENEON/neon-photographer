@@ -115,6 +115,50 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); color:var(--txt)
   position: relative;
   z-index: 2;
 }
+/* ตารางอัลบั้มลูกค้าแบบสี่เหลี่ยมจัตุรัส (Square Grid) */
+#albumGrid, #albumsContainer, .album-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)) !important;
+  gap: 12px !important;
+}
+
+/* ปรับการ์ดอัลบั้มลูกค้าให้เป็นทรงสี่เหลี่ยมจัตุรัสและจัดวางกึ่งกลาง */
+#albumGrid .box, #albumsContainer .box, .album-grid .box {
+  aspect-ratio: 1 / 1 !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  text-align: center !important;
+  padding: 16px 12px !important;
+}
+
+/* ปรับปุ่มเปิดดูรูปในช่องอัลบั้มให้ดูเรียบหรู ไม่แย่งสายตา */
+#albumGrid .box .btn, #albumsContainer .box .btn, .album-grid .box .btn {
+  width: 100% !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  font-weight: 500 !important;
+  font-size: 12px !important;
+  padding: 7px 10px !important;
+  box-shadow: none !important;
+}
+
+html:not(.dark) #albumGrid .box .btn,
+html:not(.dark) #albumsContainer .box .btn,
+html:not(.dark) .album-grid .box .btn {
+  background: rgba(15, 23, 42, 0.05) !important;
+  color: #334155 !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+}
+
+#albumGrid .box:hover .btn,
+#albumsContainer .box:hover .btn,
+.album-grid .box:hover .btn {
+  background: rgba(0, 240, 255, 0.14) !important;
+  border-color: rgba(0, 240, 255, 0.65) !important;
+  color: #00f0ff !important;
+}
 
 
 </style>

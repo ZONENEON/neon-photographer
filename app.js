@@ -106,15 +106,18 @@ let lastAlbumsIdList = '';
 
 async function fetchAllEvents() {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
-  if (!rootId || typeof SITE_CONFIG === 'undefined') return;
+  const apiKey = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.apiKey : '';
+  if (!rootId || !apiKey) return;
 
   try {
     const q = encodeURIComponent(`'${rootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-    const res = await fetch(`${G_DRIVE_API}/files?q=${q}&orderBy=createdTime desc&fields=files(id,name)&pageSize=50&key=${SITE_CONFIG.googleDrive.apiKey}`);
+    const url = `https://googleapis.com{q}&orderBy=createdTime desc&fields=files(id,name)&pageSize=50&key=${apiKey}`;
+    const res = await fetch(url);
     const data = await res.json();
     const events = data.files || [];
 
-    if (!selectedEventId && events.length > 0) {
+    // ตรวจสอบว่า selectedEventId เดิมยังมีอยู่ในรายการงานปัจจุบันหรือไม่
+    if (events.length > 0 && (!selectedEventId || !events.some(e => e.id === selectedEventId))) {
       selectedEventId = events[0].id;
     }
 
@@ -124,7 +127,8 @@ async function fetchAllEvents() {
     let albums = [];
     if (selectedEventId) {
       const qSub = encodeURIComponent(`'${selectedEventId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-      const resSub = await fetch(`${G_DRIVE_API}/files?q=${qSub}&orderBy=name&fields=files(id,name)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`);
+      const urlSub = `https://googleapis.com{qSub}&orderBy=name&fields=files(id,name)&pageSize=100&key=${apiKey}`;
+      const resSub = await fetch(urlSub);
       const dataSub = await resSub.json();
       albums = dataSub.files || [];
     }
@@ -139,7 +143,9 @@ async function fetchAllEvents() {
     allEventsList = events;
     allCustomerAlbums = albums;
     filterAlbums();
-  } catch (e) {}
+  } catch (e) {
+    console.error('Fetch events error:', e);
+  }
 }
 
 async function fetchCustomerAlbums() {

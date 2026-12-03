@@ -515,8 +515,8 @@ html:not(.dark) .neon-square-grid .box:hover .btn {
         <h2 style="font-size:18px;">ค้นหาอัลบั้มรับรูปภาพ</h2>
         <p style="font-size:12px; color:var(--sub);">พิมพ์ชื่อหรือเลขคิวของคุณเพื่อเปิดดูและดาวน์โหลดรูปถ่าย</p>
       </div>
-      <input type="text" id="albumSearchInput" class="inp" placeholder="🔍 พิมพ์ชื่อ หรือ เลขคิว (เช่น 01)..." onkeyup="filterAlbums()">
-    </div>
+        <input type="search" id="albumSearchInput" oninput="filterAlbums()" onsearch="filterAlbums()" onkeyup="filterAlbums()" placeholder="🔍 พิมพ์ชื่อ หรือ เลขคิว (เช่น 01)...">
+      </div>
     <div id="albumListContainer">
     <div style="font-size:13px; color:var(--sub);">กำลังโหลดรายการอัลบั้ม...</div>
     </div>

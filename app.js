@@ -101,6 +101,9 @@ let selectedEventId = '';
 let allEventsList = [];
 let lastEventsSignature = '';
 
+let lastEventsIdList = '';
+let lastAlbumsIdList = '';
+
 async function fetchAllEvents() {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
   if (!rootId || typeof SITE_CONFIG === 'undefined') return;
@@ -115,6 +118,10 @@ async function fetchAllEvents() {
       selectedEventId = events[0].id;
     }
 
+    // เช็กเฉพาะ ID ของงาน ถ้าไม่เพิ่มงานใหม่ ไม่ต้องวาดปุ่มงานใหม่ (หายกระพริบ 100%)
+    const currentEventsIds = events.map(e => e.id).join(',') + '_' + selectedEventId;
+    const isEventChanged = (currentEventsIds !== lastEventsIdList);
+
     let albums = [];
     if (selectedEventId) {
       const qSub = encodeURIComponent(`'${selectedEventId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
@@ -123,16 +130,19 @@ async function fetchAllEvents() {
       albums = dataSub.files || [];
     }
 
-    // เช็กว่าข้อมูลงานและอัลบั้มมีการเปลี่ยนแปลงจริงหรือไม่ (ถ้าเหมือนเดิมให้ข้าม ไม่ต้องวาดปุ่มใหม่ให้กระพริบ)
-    const currentSignature = JSON.stringify({ selectedEventId, events, albums });
-    if (currentSignature === lastEventsSignature) return;
-    lastEventsSignature = currentSignature;
+    const currentAlbumsIds = albums.map(a => a.id).join(',');
+    const isAlbumChanged = (currentAlbumsIds !== lastAlbumsIdList);
 
+    if (!isEventChanged && !isAlbumChanged) return; // ถ้าไม่มีอะไรเปลี่ยนเลย ให้อยู่นิ่งๆ
+
+    lastEventsIdList = currentEventsIds;
+    lastAlbumsIdList = currentAlbumsIds;
     allEventsList = events;
     allCustomerAlbums = albums;
     filterAlbums();
   } catch (e) {}
 }
+
 
 
 async function fetchCustomerAlbums() {
@@ -151,10 +161,13 @@ async function fetchCustomerAlbums() {
   } catch (e) {}
 }
 
-function changeEvent(eventId) {
-  selectedEventId = eventId;
-  fetchCustomerAlbums();
+function changeEvent(id) {
+  selectedEventId = id;
+  lastEventsIdList = '';
+  lastAlbumsIdList = '';
+  fetchAllEvents();
 }
+
 
 function slideEvents(direction) {
   const track = document.getElementById('eventScrollTrack');

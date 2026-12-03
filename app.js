@@ -185,18 +185,17 @@ function filterAlbums() {
   if (filtered.length === 0) {
     html += `<div style="font-size:13px; color:var(--sub); padding:12px 0;">ไม่พบอัลบั้มลูกค้าในงานนี้</div>`;
   } else {
-    html += `<div class="album-slider-wrap"><div id="albumSliderTrack" class="album-track">`;
+        html += `<div class="neon-square-grid">`;
     html += filtered.map(album => {
       const driveUrl = 'https://drive.' + 'google.com' + '/drive/folders/' + album.id;
       return `<div class="box">
-        <div>
-          <div style="font-size:11px; color:var(--sub);">อัลบั้มพร้อมส่ง</div>
-          <div style="font-weight:bold; font-size:14px;">${album.name}</div>
-        </div>
-        <a href="${driveUrl}" target="_blank" class="btn">เปิดดูรูป</a>
+        <div class="album-sq-icon" style="font-size:28px; margin-top:4px; filter:drop-shadow(0 0 8px rgba(0,240,255,0.45));">📁</div>
+        <div style="font-weight:600; font-size:13px; line-height:1.3; word-break:break-word; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${album.name}</div>
+        <a href="${driveUrl}" target="_blank" class="btn">เปิดดูรูป ↗</a>
       </div>`;
     }).join('');
-    html += `</div></div>`;
+    html += `</div>`;
+
   }
   container.innerHTML = html;
 }
@@ -301,30 +300,7 @@ function submitAdminLogin(e) {
 // =========================================================
 // จัดเรียงอัลบั้มลูกค้าเป็นตารางสี่เหลี่ยมจัตุรัสอัตโนมัติ (Square Grid)
 // =========================================================
-function formatAlbumsToSquareGrid() {
-  const albumBoxes = document.querySelectorAll('.box');
-  albumBoxes.forEach(box => {
-    // ตรวจสอบเฉพาะกล่องที่เป็นอัลบั้มลูกค้า (ไม่ไปยุ่งกับกล่องติดต่อ LINE/IG)
-    const btn = box.querySelector('.btn');
-    if (btn && (btn.textContent.includes('เปิดอัลบั้ม') || btn.textContent.includes('ดูรูป') || box.closest('#albumGrid, #albumsContainer, #customerList'))) {
-      const parent = box.parentElement;
-      if (parent && !parent.classList.contains('neon-square-grid')) {
-        parent.classList.add('neon-square-grid');
-      }
-      // เพิ่มไอคอนโฟลเดอร์เรืองแสงด้านบนชื่ออัลบั้ม (ใส่ครั้งเดียว)
-      if (!box.querySelector('.album-sq-icon')) {
-        const iconDiv = document.createElement('div');
-        iconDiv.className = 'album-sq-icon';
-        iconDiv.innerHTML = '📁';
-        iconDiv.style.cssText = 'font-size:28px; margin-top:4px; filter:drop-shadow(0 0 8px rgba(0,240,255,0.45));';
-        box.insertBefore(iconDiv, box.firstChild);
-      }
-    }
-  });
-}
 
-// ทำงานทันทีที่โหลดหน้า และเมื่อมีการค้นหา/โหลดอัลบั้มใหม่จาก Google Drive
-setInterval(formatAlbumsToSquareGrid, 600);
 
 
 syncAdmin();

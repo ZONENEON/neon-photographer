@@ -298,6 +298,35 @@ function submitAdminLogin(e) {
   }
 }
 
+// =========================================================
+// จัดเรียงอัลบั้มลูกค้าเป็นตารางสี่เหลี่ยมจัตุรัสอัตโนมัติ (Square Grid)
+// =========================================================
+function formatAlbumsToSquareGrid() {
+  const albumBoxes = document.querySelectorAll('.box');
+  albumBoxes.forEach(box => {
+    // ตรวจสอบเฉพาะกล่องที่เป็นอัลบั้มลูกค้า (ไม่ไปยุ่งกับกล่องติดต่อ LINE/IG)
+    const btn = box.querySelector('.btn');
+    if (btn && (btn.textContent.includes('เปิดอัลบั้ม') || btn.textContent.includes('ดูรูป') || box.closest('#albumGrid, #albumsContainer, #customerList'))) {
+      const parent = box.parentElement;
+      if (parent && !parent.classList.contains('neon-square-grid')) {
+        parent.classList.add('neon-square-grid');
+      }
+      // เพิ่มไอคอนโฟลเดอร์เรืองแสงด้านบนชื่ออัลบั้ม (ใส่ครั้งเดียว)
+      if (!box.querySelector('.album-sq-icon')) {
+        const iconDiv = document.createElement('div');
+        iconDiv.className = 'album-sq-icon';
+        iconDiv.innerHTML = '📁';
+        iconDiv.style.cssText = 'font-size:28px; margin-top:4px; filter:drop-shadow(0 0 8px rgba(0,240,255,0.45));';
+        box.insertBefore(iconDiv, box.firstChild);
+      }
+    }
+  });
+}
+
+// ทำงานทันทีที่โหลดหน้า และเมื่อมีการค้นหา/โหลดอัลบั้มใหม่จาก Google Drive
+setInterval(formatAlbumsToSquareGrid, 600);
+
+
 syncAdmin();
 fetchPortfolioSlides();
 fetchAllEvents();

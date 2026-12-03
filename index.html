@@ -188,22 +188,24 @@ html:not(.dark) .login-input { background:#f8fafc; color:#0f172a; border-color:#
   </div>
 </div>
 
-<div class="nav ui">
-  <div>
-      <div style="display:flex; align-items:center; gap:12px;">
+  <div class="nav ui" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+    <!-- ฝั่งซ้าย: ปุ่มขีด 3 ขีด + โลโก้ -->
+    <div style="display:flex; align-items:center; gap:12px;">
       <button type="button" class="menu-toggle-btn" onclick="toggleSideDrawer(true)" title="เมนู">☰</button>
       <img id="navLogoImg" src="./logo.png" alt="NEON Logo" class="hidden" style="height:40px; object-fit:contain;">
       <div id="navLogoPlaceholder" style="border:1px dashed #00f0ff; padding:6px 12px; border-radius:8px; font-weight:bold; font-size:13px; color:#00f0ff;">NEON PHOTO</div>
     </div>
 
-  <div class="switch-wrap">
-    <span id="themeText">Dark Mode</span>
-    <button type="button" class="neon-switch" onclick="toggleTheme()">
-      <svg id="sunIcon" class="icon-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-      <svg id="moonIcon" class="icon-on" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </button>
+    <!-- ฝั่งขวา: สวิตช์ Dark / Light Mode -->
+    <div class="switch-wrap" style="display:flex; align-items:center; gap:10px;">
+      <span id="themeText">Dark Mode</span>
+      <button type="button" class="neon-switch" onclick="toggleTheme()">
+        <svg id="sunIcon" class="icon-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        <svg id="moonIcon" class="icon-on" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
   </div>
-</div>
+
 
 <div class="wrap ui">
   <div class="card hero">

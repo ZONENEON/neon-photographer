@@ -44,6 +44,47 @@ input[type="text"], select { flex:1; min-width:200px; padding:10px 12px; border-
 
 </head>
 <body>
+
+<!-- ระบบป้องกันการเข้าถึงหน้าหลังบ้านโดยตรง (Direct URL Guard) -->
+<div id="directAdminLock" style="position:fixed; inset:0; background:#09090b; z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#121216; border:1px solid #00f0ff; border-radius:14px; padding:24px; width:100%; max-width:360px; box-shadow:0 0 30px rgba(0,240,255,0.2);">
+    <h2 style="margin:0 0 14px 0; font-size:17px; color:#00f0ff; text-align:center;">🔐 ยืนยันตัวตนเข้าสู่ระบบหลังบ้าน</h2>
+    <form onsubmit="verifyDirectAdminLogin(event)">
+      <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">ชื่อผู้ใช้ (Username)</div>
+      <input type="text" id="directUser" placeholder="กรอกชื่อผู้ใช้..." required style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #27272a; background:#09090b; color:#fff; margin-bottom:10px;">
+      
+      <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">รหัสผ่าน (Password)</div>
+      <input type="password" id="directPass" placeholder="กรอกรหัสผ่าน..." required style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #27272a; background:#09090b; color:#fff; margin-bottom:12px;">
+      
+      <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:#94a3b8; margin-bottom:14px; cursor:pointer;">
+        <input type="checkbox" id="directRemember" checked style="accent-color:#00f0ff;"> จดจำการเข้าสู่ระบบบนอุปกรณ์นี้
+      </label>
+      
+      <div id="directErr" class="hidden" style="color:#ef4444; font-size:12px; margin-bottom:10px; text-align:center;">❌ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</div>
+      <button type="submit" class="btn" style="width:100%; padding:11px;">เข้าสู่ระบบหลังบ้าน</button>
+    </form>
+  </div>
+</div>
+<script>
+  // เช็กทันทีที่โหลดหน้า: หากเคยติ๊กจดจำไว้แล้ว ให้ปลดล็อกหน้าจออัตโนมัติ
+  if (localStorage.getItem('neon_admin_logged_in') === 'true') {
+    document.getElementById('directAdminLock').style.display = 'none';
+  }
+  function verifyDirectAdminLogin(e) {
+    e.preventDefault();
+    const u = document.getElementById('directUser').value.trim();
+    const p = document.getElementById('directPass').value.trim();
+    const rem = document.getElementById('directRemember').checked;
+    if (u === 'neon' && p === '23072545') {
+      if (rem) localStorage.setItem('neon_admin_logged_in', 'true');
+      document.getElementById('directAdminLock').style.display = 'none';
+    } else {
+      document.getElementById('directErr').classList.remove('hidden');
+    }
+  }
+</script>
+
+
 <div class="wrap">
   <div class="head">
     <div>

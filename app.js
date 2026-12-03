@@ -389,7 +389,57 @@ function syncAdmin() {
 // =========================================================
 // ลายเส้นวงจร PCB (จางๆ ตลอดเวลา) + แสงข้อมูลไหลทีละเส้นเมื่อเอาเมาส์ชี้
 // =========================================================
+// =========================================================
+// ระบบเมนูสไลด์ด้านข้าง & ล็อกอินหลังบ้าน (Remember Me)
+// =========================================================
+function toggleSideDrawer(open) {
+  document.getElementById('sideDrawer')?.classList.toggle('open', open);
+  document.getElementById('sideBackdrop')?.classList.toggle('open', open);
+}
 
+function scrollToContactSection() {
+  toggleSideDrawer(false);
+  // ค้นหาหัวข้อ "ช่องทางติดต่อ" หรือเลื่อนลงไปส่วนติดต่อด้านล่างสุด
+  const headings = Array.from(document.querySelectorAll('h2, h3, .card'));
+  const contactEl = headings.find(el => el.textContent.includes('ช่องทางติดต่อ'));
+  if (contactEl) {
+    contactEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  }
+}
+
+function openAdminLoginModal() {
+  toggleSideDrawer(false);
+  // หากเคยติ๊ก "จดจำการเข้าสู่ระบบ" ไว้แล้ว ให้เข้าสู่หน้าหลังบ้านทันที
+  if (localStorage.getItem('neon_admin_logged_in') === 'true') {
+    window.location.href = 'admin.html';
+    return;
+  }
+  document.getElementById('loginErrorMsg')?.classList.add('hidden');
+  document.getElementById('adminLoginModal')?.classList.remove('hidden');
+  setTimeout(() => document.getElementById('adminUserInp')?.focus(), 100);
+}
+
+function closeAdminLoginModal() {
+  document.getElementById('adminLoginModal')?.classList.add('hidden');
+}
+
+function submitAdminLogin(e) {
+  e.preventDefault();
+  const user = document.getElementById('adminUserInp').value.trim();
+  const pass = document.getElementById('adminPassInp').value.trim();
+  const remember = document.getElementById('rememberAdminChk').checked;
+
+  if (user === 'neon' && pass === '23072545') {
+    if (remember) {
+      localStorage.setItem('neon_admin_logged_in', 'true');
+    }
+    window.location.href = 'admin.html';
+  } else {
+    document.getElementById('loginErrorMsg')?.classList.remove('hidden');
+  }
+}
 
 syncAdmin();
 fetchPortfolioSlides();

@@ -1,13 +1,13 @@
 const SITE_CONFIG = {
     brandName: "NEON PHOTOGRAPHER",
-    tagline: "บริการถ่ายภาพและระบบส่งไฟล์ด่วนหน้างาน",
+    tagline: "บริการถ่ายภาพ อีเว้น รับปริญญา คอสเพลย์",
     contact: {
         lineId: "non50842",
         lineUrl: "https://line.me",
         facebookName: "NEON PHOTOGRAPHER",
-        facebookUrl: "https://facebook.com",
+        facebookUrl: "https://www.facebook.com/NONENEONPHOTO",
         instagramName: "NEON PHOTOGRAPHER",
-        instagramUrl: "https://instagram.com",
+        instagramUrl: "https://www.instagram.com/neon_photo101/",
         phone: "0938604105"
     },
     googleDrive: {

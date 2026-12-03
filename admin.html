@@ -40,10 +40,42 @@ input[type="text"], select { flex:1; min-width:200px; padding:10px 12px; border-
 .slider-row input[type="range"] { flex:1; accent-color:#00f0ff; }
 .slider-row span { width:42px; text-align:right; color:#00f0ff; font-family:monospace; }
 .hidden { display:none !important; }
+
+/* พื้นหลัง Perspective Cyber Grid สำหรับหน้าแอดมิน */
+body { background: transparent !important; }
+.card { background: rgba(18, 18, 22, 0.86) !important; backdrop-filter: blur(8px); }
+.cyber-studio-bg {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background-color: #07080c;
+  background-image: 
+    radial-gradient(ellipse 80% 40% at 50% -5%, rgba(255, 85, 0, 0.20) 0%, transparent 70%),
+    radial-gradient(ellipse 90% 45% at 50% 105%, rgba(0, 240, 255, 0.22) 0%, transparent 70%);
+}
+.cyber-studio-bg::before {
+  content: ''; position: absolute; top: 0; left: 10%; right: 10%; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 100, 20, 0.65), transparent);
+  box-shadow: 0 0 18px rgba(255, 85, 0, 0.55);
+}
+.cyber-grid-floor {
+  position: absolute; bottom: -15%; left: -50%; right: -50%; height: 55%;
+  background-image: 
+    linear-gradient(to right, rgba(0, 240, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 240, 255, 0.14) 1px, transparent 1px);
+  background-size: 46px 36px;
+  transform: perspective(380px) rotateX(68deg);
+  transform-origin: bottom center;
+  mask-image: linear-gradient(to top, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 90%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 90%);
+}
+
 </style>
 
 </head>
 <body>
+
+<div class="cyber-studio-bg">
+  <div class="cyber-grid-floor"></div>
+</div>
 
 <!-- ระบบป้องกันการเข้าถึงหน้าหลังบ้านโดยตรง (Direct URL Guard) -->
 <div id="directAdminLock" style="position:fixed; inset:0; background:#09090b; z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;">

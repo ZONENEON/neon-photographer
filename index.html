@@ -171,10 +171,66 @@ html:not(.dark) .login-card { background:#ffffff; color:#0f172a; }
 html:not(.dark) .login-input { background:#f8fafc; color:#0f172a; border-color:#cbd5e1; }
 .login-input:focus { border-color:#00f0ff; }
 
+/* พื้นหลัง Perspective Cyber Grid (CSS Pure เบาสเปก 100%) */
+.cyber-studio-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: #07080c;
+  background-image: 
+    radial-gradient(ellipse 80% 40% at 50% -5%, rgba(255, 85, 0, 0.22) 0%, transparent 70%),
+    radial-gradient(ellipse 90% 45% at 50% 105%, rgba(0, 240, 255, 0.24) 0%, transparent 70%);
+  transition: background-color 0.3s ease;
+}
+
+/* เส้นไฟนีออนบางๆ ขอบเพดานด้านบน */
+.cyber-studio-bg::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 10%; right: 10%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 100, 20, 0.7), transparent);
+  box-shadow: 0 0 18px rgba(255, 85, 0, 0.6);
+}
+
+/* พื้นตารางกริด 3 มิติทอดยาวด้านล่าง */
+.cyber-grid-floor {
+  position: absolute;
+  bottom: -15%;
+  left: -50%;
+  right: -50%;
+  height: 55%;
+  background-image: 
+    linear-gradient(to right, rgba(0, 240, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 240, 255, 0.16) 1px, transparent 1px);
+  background-size: 46px 36px;
+  transform: perspective(380px) rotateX(68deg);
+  transform-origin: bottom center;
+  mask-image: linear-gradient(to top, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 90%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 90%);
+}
+
+/* ปรับโทนสีอัตโนมัติเมื่อเปิด Light Mode */
+html:not(.dark) .cyber-studio-bg {
+  background-color: #f4f7fb;
+  background-image: 
+    radial-gradient(ellipse 80% 40% at 50% -5%, rgba(255, 115, 40, 0.16) 0%, transparent 70%),
+    radial-gradient(ellipse 90% 45% at 50% 105%, rgba(0, 180, 216, 0.18) 0%, transparent 70%);
+}
+html:not(.dark) .cyber-grid-floor {
+  background-image: 
+    linear-gradient(to right, rgba(2, 132, 199, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(2, 132, 199, 0.14) 1px, transparent 1px);
+}
+
 </style>
 </head>
 <body>
-<canvas id="hexCanvas"></canvas>
+<div class="cyber-studio-bg">
+  <div class="cyber-grid-floor"></div>
+</div>
 
 <div id="statusModal" class="modal hidden">
   <div class="modal-box">

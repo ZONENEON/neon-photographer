@@ -99,32 +99,41 @@ setInterval(showNextSlide, 4500);
 
 let selectedEventId = '';
 let allEventsList = [];
+let lastEventsSignature = '';
 
 async function fetchAllEvents() {
   const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
-  const container = document.getElementById('albumListContainer');
-  if (!rootId || rootId.includes('ใส่_ID')) {
-    container.innerHTML = `<div style="font-size:13px; color:var(--sub);">กรุณาใส่ ID โฟลเดอร์แม่ใหญ่สุดในไฟล์ config.js</div>`;
-    return;
-  }
-  const q = encodeURIComponent(`'${rootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-  const url = `${G_DRIVE_API}?q=${q}&orderBy=createdTime desc&fields=files(id,name)&pageSize=50&key=${SITE_CONFIG.googleDrive.apiKey}`;
+  if (!rootId || typeof SITE_CONFIG === 'undefined') return;
+
   try {
-    const res = await fetch(url);
+    const q = encodeURIComponent(`'${rootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+    const res = await fetch(`${G_API}/drive/v3/files?q=${q}&orderBy=createdTime desc&fields=files(id,name)&pageSize=50&key=${SITE_CONFIG.googleDrive.apiKey}`);
     const data = await res.json();
-    if (data.error) {
-      container.innerHTML = `<div style="font-size:13px; color:#ef4444;">แจ้งเตือนจาก Drive: ${data.error.message}</div>`;
-      return;
+    const events = data.files || [];
+
+    if (!selectedEventId && events.length > 0) {
+      selectedEventId = events[0].id;
     }
-    allEventsList = data.files || [];
-    if (allEventsList.length > 0 && !selectedEventId) {
-      selectedEventId = allEventsList.at(0).id; // ดึงงานแรกสุดในรายการมาแสดง
+
+    let albums = [];
+    if (selectedEventId) {
+      const qSub = encodeURIComponent(`'${selectedEventId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+      const resSub = await fetch(`${G_API}/drive/v3/files?q=${qSub}&orderBy=name&fields=files(id,name)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`);
+      const dataSub = await resSub.json();
+      albums = dataSub.files || [];
     }
-    fetchCustomerAlbums();
-  } catch (e) {
-    container.innerHTML = `<div style="font-size:13px; color:#ef4444;">เชื่อมต่อ Google Drive ไม่สำเร็จ กรุณาเช็กอินเทอร์เน็ต</div>`;
-  }
+
+    // เช็กว่าข้อมูลงานและอัลบั้มมีการเปลี่ยนแปลงจริงหรือไม่ (ถ้าเหมือนเดิมให้ข้าม ไม่ต้องวาดปุ่มใหม่ให้กระพริบ)
+    const currentSignature = JSON.stringify({ selectedEventId, events, albums });
+    if (currentSignature === lastEventsSignature) return;
+    lastEventsSignature = currentSignature;
+
+    allEventsList = events;
+    allCustomerAlbums = albums;
+    filterAlbums();
+  } catch (e) {}
 }
+
 
 async function fetchCustomerAlbums() {
   const container = document.getElementById('albumListContainer');

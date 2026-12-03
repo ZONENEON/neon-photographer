@@ -110,7 +110,7 @@ async function fetchAllEvents() {
 
   try {
     const q = encodeURIComponent(`'${rootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-    const res = await fetch(`${G_API}/drive/v3/files?q=${q}&orderBy=createdTime desc&fields=files(id,name)&pageSize=50&key=${SITE_CONFIG.googleDrive.apiKey}`);
+    const res = await fetch(`${G_DRIVE_API}/files?q=${q}&orderBy=createdTime desc&fields=files(id,name)&pageSize=50&key=${SITE_CONFIG.googleDrive.apiKey}`);
     const data = await res.json();
     const events = data.files || [];
 
@@ -118,14 +118,13 @@ async function fetchAllEvents() {
       selectedEventId = events[0].id;
     }
 
-    // เช็กเฉพาะ ID ของงาน ถ้าไม่เพิ่มงานใหม่ ไม่ต้องวาดปุ่มงานใหม่ (หายกระพริบ 100%)
     const currentEventsIds = events.map(e => e.id).join(',') + '_' + selectedEventId;
     const isEventChanged = (currentEventsIds !== lastEventsIdList);
 
     let albums = [];
     if (selectedEventId) {
       const qSub = encodeURIComponent(`'${selectedEventId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-      const resSub = await fetch(`${G_API}/drive/v3/files?q=${qSub}&orderBy=name&fields=files(id,name)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`);
+      const resSub = await fetch(`${G_DRIVE_API}/files?q=${qSub}&orderBy=name&fields=files(id,name)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`);
       const dataSub = await resSub.json();
       albums = dataSub.files || [];
     }
@@ -133,7 +132,7 @@ async function fetchAllEvents() {
     const currentAlbumsIds = albums.map(a => a.id).join(',');
     const isAlbumChanged = (currentAlbumsIds !== lastAlbumsIdList);
 
-    if (!isEventChanged && !isAlbumChanged) return; // ถ้าไม่มีอะไรเปลี่ยนเลย ให้อยู่นิ่งๆ
+    if (!isEventChanged && !isAlbumChanged) return;
 
     lastEventsIdList = currentEventsIds;
     lastAlbumsIdList = currentAlbumsIds;
@@ -142,8 +141,6 @@ async function fetchAllEvents() {
     filterAlbums();
   } catch (e) {}
 }
-
-
 
 async function fetchCustomerAlbums() {
   const container = document.getElementById('albumListContainer');

@@ -16,12 +16,20 @@ let latestCameraFile = null;
 const G_API = 'https://www.' + 'googleapis.com';
 
 function switchAdminTab(tab) {
-  const isWork = (tab === 'work');
-  document.getElementById('tabWorkArea').classList.toggle('hidden', !isWork);
-  document.getElementById('tabSettingsArea').classList.toggle('hidden', isWork);
-  document.getElementById('btnTabWork').classList.toggle('active', isWork);
-  document.getElementById('btnTabSettings').classList.toggle('active', !isWork);
+  document.getElementById('tabWorkArea')?.classList.toggle('hidden', tab !== 'work');
+  document.getElementById('tabSettingsArea')?.classList.toggle('hidden', tab !== 'settings');
+  document.getElementById('tabManageArea')?.classList.toggle('hidden', tab !== 'manage');
+
+  document.getElementById('btnTabWork')?.classList.toggle('active', tab === 'work');
+  document.getElementById('btnTabSettings')?.classList.toggle('active', tab === 'settings');
+  document.getElementById('btnTabManage')?.classList.toggle('active', tab === 'manage');
+
+  if (tab === 'manage' && accessToken) {
+    checkDriveStorageQuota();
+    loadManageFolders();
+  }
 }
+
 
 function log(msg) {
   const box = document.getElementById('uploadLog');
@@ -61,10 +69,10 @@ function initGoogleAuth() {
     alert('กำลังดาวน์โหลดระบบล็อกอินของ Google กรุณารอ 3 วินาทีแล้วกดปุ่มใหม่อีกครั้งครับ');
     return false;
   }
-  if (!tokenClient) {
+    if (!tokenClient) {
     tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: SITE_CONFIG.googleDrive.clientId,
-      scope: G_API + '/auth/drive.file',
+      scope: G_API + '/auth/drive',
       callback: (resp) => {
         if (resp.access_token) {
           accessToken = resp.access_token;
@@ -72,6 +80,8 @@ function initGoogleAuth() {
           document.getElementById('authBtn').style.background = '#10b981';
           log('เชื่อมต่อ Google Drive สำเร็จ! กำลังดึงรายการงาน...');
           loadEventsIntoDrawer();
+          checkDriveStorageQuota();
+          loadManageFolders();
         }
       }
     });
@@ -627,4 +637,155 @@ function toggleSystemStatus(closed) {
   localStorage.setItem('neon_system_closed', closed ? 'true' : 'false');
   if (msg) localStorage.setItem('neon_system_msg', msg);
   alert(closed ? 'เปิดป้ายปิดระบบแล้ว' : 'เปิดเว็บปกติแล้ว');
+}
+
+// =========================================================
+// เฟสที่ 1: ระบบเช็กพื้นที่ว่าง Drive & ลบโฟลเดอร์/ไฟล์จริงบน Drive
+// =========================================================
+async function checkDriveStorageQuota() {
+  if (!accessToken) return;
+  try {
+    const res = await fetch(`${G_API}/drive/v3/about?fields=storageQuota`, {
+      headers: { 'Authorization': 'Bearer ' + accessToken }
+    });
+    const data = await res.json();
+    if (!data.storageQuota) return;
+
+    const limit = parseInt(data.storageQuota.limit || 0);
+    const usage = parseInt(data.storageQuota.usage || 0);
+    const quotaText = document.getElementById('driveQuotaText');
+    const quotaBar = document.getElementById('driveQuotaBar');
+
+    if (limit > 0) {
+      const usedGB = (usage / (1024 ** 3)).toFixed(2);
+      const totalGB = (limit / (1024 ** 3)).toFixed(2);
+      const freeGB = ((limit - usage) / (1024 ** 3)).toFixed(2);
+      const percent = Math.min(100, Math.round((usage / limit) * 100));
+
+      quotaText.innerHTML = `ใช้ไปแล้ว <b style="color:#fff;">${usedGB} GB</b> จาก ${totalGB} GB — <span style="color:${freeGB < 1 ? '#ef4444' : '#10b981'}; font-weight:bold;">คงเหลือ ${freeGB} GB (${100 - percent}%)</span>`;
+      quotaBar.style.width = percent + '%';
+      quotaBar.style.backgroundColor = freeGB < 1 ? '#ef4444' : (percent > 80 ? '#f59e0b' : '#00f0ff');
+    } else {
+      const usedGB = (usage / (1024 ** 3)).toFixed(2);
+      quotaText.innerHTML = `บัญชีแบบไม่จำกัดพื้นที่ (ใช้ไปแล้ว <b style="color:#fff;">${usedGB} GB</b>)`;
+      quotaBar.style.width = '15%';
+    }
+  } catch (e) {}
+}
+
+async function loadManageFolders() {
+  const listEl = document.getElementById('manageEventsList');
+  if (!accessToken) {
+    return alert('⚠️ กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" ด้านบนขวาก่อนครับ');
+  }
+  const rootId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.rootEventsFolderId : '';
+  if (!rootId) return;
+
+  listEl.innerHTML = `<div style="font-size:13px; color:#94a3b8;">⏳ กำลังดึงรายการโฟลเดอร์งานจาก Google Drive...</div>`;
+  try {
+    const q = encodeURIComponent(`'${rootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+    const res = await fetch(`${G_API}/drive/v3/files?q=${q}&orderBy=createdTime desc&fields=files(id,name,createdTime)&pageSize=50`, {
+      headers: { 'Authorization': 'Bearer ' + accessToken }
+    });
+    const data = await res.json();
+    const events = data.files || [];
+
+    if (events.length === 0) {
+      listEl.innerHTML = `<div style="font-size:13px; color:#94a3b8;">ไม่พบโฟลเดอร์งานอีเวนต์ในระบบ</div>`;
+      return;
+    }
+
+    listEl.innerHTML = events.map(ev => {
+      const dateStr = new Date(ev.createdTime).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+      return `
+        <div style="background:#09090b; border:1px solid #27272a; border-radius:10px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:bold; font-size:14px; color:#00f0ff;">📁 ${ev.name}</div>
+              <div style="font-size:11px; color:#71717a;">สร้างเมื่อ: ${dateStr}</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-out" style="font-size:11px; padding:5px 10px;" onclick="toggleManageSubFolders('${ev.id}')">📂 ดูอัลบั้มลูกค้าข้างใน</button>
+              <button type="button" class="btn-out" style="font-size:11px; padding:5px 10px; border-color:#f59e0b; color:#f59e0b;" onclick="deleteDriveFolderReal('${ev.id}', '${ev.name}', false)">🗑️ ย้ายลงถังขยะ</button>
+              <button type="button" class="btn btn-red" style="font-size:11px; padding:5px 10px;" onclick="deleteDriveFolderReal('${ev.id}', '${ev.name}', true)">🔥 ลบถาวร</button>
+            </div>
+          </div>
+          <div id="subManage_${ev.id}" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px dashed #27272a; display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    listEl.innerHTML = `<div style="color:#ef4444; font-size:13px;">เกิดข้อผิดพลาดในการโหลดโฟลเดอร์</div>`;
+  }
+}
+
+async function toggleManageSubFolders(eventId) {
+  const subEl = document.getElementById(`subManage_${eventId}`);
+  if (!subEl) return;
+  if (!subEl.classList.contains('hidden')) {
+    subEl.classList.add('hidden');
+    return;
+  }
+  subEl.classList.remove('hidden');
+  subEl.innerHTML = `<div style="font-size:12px; color:#94a3b8;">⏳ กำลังโหลดอัลบั้มลูกค้า...</div>`;
+
+  try {
+    const q = encodeURIComponent(`'${eventId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+    const res = await fetch(`${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name)&pageSize=100`, {
+      headers: { 'Authorization': 'Bearer ' + accessToken }
+    });
+    const data = await res.json();
+    const subs = data.files || [];
+
+    if (subs.length === 0) {
+      subEl.innerHTML = `<div style="font-size:12px; color:#71717a;">ไม่มีอัลบั้มลูกค้าในงานนี้</div>`;
+      return;
+    }
+
+    subEl.innerHTML = subs.map(s => `
+      <div style="display:flex; justify-content:space-between; align-items:center; background:#121216; padding:6px 10px; border-radius:6px; border:1px solid #1f1f23;">
+        <span style="font-size:12px; color:#e4e4e7;">👤 ${s.name}</span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" onclick="deleteDriveFolderReal('${s.id}', '${s.name}', false)" style="background:none; border:1px solid #f59e0b; color:#f59e0b; border-radius:5px; padding:2px 8px; font-size:11px; cursor:pointer;">🗑️ ถังขยะ</button>
+          <button type="button" onclick="deleteDriveFolderReal('${s.id}', '${s.name}', true)" style="background:#ef4444; border:none; color:#fff; border-radius:5px; padding:2px 8px; font-size:11px; cursor:pointer;">🔥 ลบถาวร</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {}
+}
+
+async function deleteDriveFolderReal(folderId, folderName, permanent) {
+  if (!accessToken) return alert('กรุณาเชื่อมต่อ Google Drive ก่อนครับ');
+  const warningMsg = permanent
+    ? `⚠️ ยืนยัน "ลบถาวร" โฟลเดอร์ "${folderName}" และรูปภาพทั้งหมดข้างใน?\n(ข้อมูลจะหายทันที ไม่สามารถกู้คืนจากถังขยะได้!)`
+    : `ต้องการย้ายโฟลเดอร์ "${folderName}" ไปไว้ในถังขยะ Google Drive ใช่หรือไม่?`;
+
+  if (!confirm(warningMsg)) return;
+
+  try {
+    let res;
+    if (permanent) {
+      res = await fetch(`${G_API}/drive/v3/files/${folderId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': 'Bearer ' + accessToken }
+      });
+    } else {
+      res = await fetch(`${G_API}/drive/v3/files/${folderId}`, {
+        method: 'PATCH',
+        headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trashed: true })
+      });
+    }
+
+    if (res.ok || res.status === 204) {
+      alert(permanent ? `🔥 ลบถาวร "${folderName}" และคืนพื้นที่ Drive เรียบร้อย!` : `🗑️ ย้าย "${folderName}" ลงถังขยะเรียบร้อย!`);
+      loadManageFolders();
+      loadEventsIntoDrawer();
+      checkDriveStorageQuota();
+    } else {
+      alert('❌ ลบไม่สำเร็จ (หากเพิ่งอัปเดตโค้ด กรุณากดเชื่อมต่อ Google Drive ใหม่อีกครั้งเพื่ออัปเดตสิทธิ์ลบไฟล์ครับ)');
+    }
+  } catch (e) {
+    alert('เกิดข้อผิดพลาด: ' + e.message);
+  }
 }

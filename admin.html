@@ -267,10 +267,12 @@ html:not(.dark) .lab-neon-pulse {
     </div>
   </div>
 
-  <div class="tab-bar">
+    <div class="tab-bar" style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
     <button type="button" id="btnTabWork" class="tab-btn active" onclick="switchAdminTab('work')">📸 หน้าต่างงาน (แสดงต่อหน้าลูกค้า)</button>
     <button type="button" id="btnTabSettings" class="tab-btn" onclick="switchAdminTab('settings')">⚙️ ตั้งค่าโฟลเดอร์ & จอสถานะระบบ</button>
+    <button type="button" id="btnTabManage" class="tab-btn" onclick="switchAdminTab('manage')">🗂️ จัดการโฟลเดอร์ & พื้นที่ Drive</button>
   </div>
+
 
   <!-- หน้าต่างที่ 1: หน้าต่างงาน -->
   <div id="tabWorkArea" style="display:flex; flex-direction:column; gap:16px;">
@@ -346,6 +348,8 @@ html:not(.dark) .lab-neon-pulse {
       <div class="log-box" id="uploadLog">[System] พร้อมทำงาน... กรุณากดเชื่อมต่อ Google Drive ด้านบนขวา</div>
     </div>
 
+
+
     <div class="card">
       <h2>🗓️ 2. สร้างโฟลเดอร์งานอีเวนต์หลักใหม่ (บน Google Drive)</h2>
       <div class="row" style="margin-bottom:0;">
@@ -386,6 +390,36 @@ html:not(.dark) .lab-neon-pulse {
       </div>
     </div>
   </div>
+
+    <!-- ========================================================= -->
+  <!-- แท็บที่ 3: จัดการโฟลเดอร์จริงใน Drive & เช็กพื้นที่ว่าง -->
+  <!-- ========================================================= -->
+  <div id="tabManageArea" class="hidden">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0;">💾 สถานะพื้นที่ Google Drive</h2>
+        <button type="button" class="btn-out" onclick="checkDriveStorageQuota()">🔄 รีเฟรชพื้นที่</button>
+      </div>
+      <div id="driveQuotaText" style="font-size:13px; color:#94a3b8; margin-bottom:8px;">กรุณากด "🔗 เชื่อมต่อ Google Drive" ด้านบนขวาเพื่อดูพื้นที่คงเหลือ...</div>
+      <div style="width:100%; height:10px; background:#09090b; border:1px solid #27272a; border-radius:99px; overflow:hidden;">
+        <div id="driveQuotaBar" style="width:0%; height:100%; background:#00f0ff; transition:width 0.4s ease, background-color 0.4s ease;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="margin:0;">🗂️ จัดการโฟลเดอร์งาน & อัลบั้มลูกค้า (ลบบน Drive จริง)</h2>
+        <button type="button" class="btn" onclick="loadManageFolders()">🔄 โหลดรายการโฟลเดอร์</button>
+      </div>
+      <div style="font-size:12px; color:#f59e0b; margin-bottom:12px;">
+        ⚠️ <b>คำเตือน:</b> ปุ่ม <b>"ลบถาวร"</b> จะลบโฟลเดอร์และรูปภาพทั้งหมดข้างในออกจาก Google Drive ทันทีโดยไม่ผ่านถังขยะ (คืนพื้นที่ว่าง Drive ทันที)
+      </div>
+      <div id="manageEventsList" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="font-size:13px; color:#94a3b8;">เชื่อมต่อ Google Drive แล้วกดปุ่ม "🔄 โหลดรายการโฟลเดอร์" เพื่อจัดการไฟล์</div>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <div id="presetStudioModal" class="modal-bg hidden">

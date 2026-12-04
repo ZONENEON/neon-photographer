@@ -407,6 +407,34 @@ html:not(.dark) .neon-square-grid .box:hover .btn {
   color: #ffffff !important;
 }
 
+/* บังคับช่องค้นหาคิวให้เป็นสีเข้มขอบมืดกลืนกับธีม (ทั้งโหมดมืดและโหมดสว่าง) */
+#albumSearchInput {
+  background-color: #09090b !important;
+  color: #f8fafc !important;
+  border: 1px solid #27272a !important;
+  border-radius: 10px !important;
+  padding: 10px 14px !important;
+  font-size: 13px !important;
+  outline: none !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+#albumSearchInput::placeholder {
+  color: #71717a !important;
+}
+#albumSearchInput:focus {
+  border-color: #00f0ff !important;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.2) !important;
+}
+
+/* ปรับสีช่องค้นหาอัตโนมัติเมื่อเปิด Light Mode */
+html:not(.dark) #albumSearchInput {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+html:not(.dark) #albumSearchInput::placeholder {
+  color: #64748b !important;
+}
 
 </style>
 </head>

@@ -434,22 +434,45 @@ async function loadQrVaultFromDrive() {
   const apiKey = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.apiKey : '';
   const listEl = document.getElementById('vaultList');
   if (!vaultId || !listEl) return;
+
   const q = encodeURIComponent(`'${vaultId}' in parents and (mimeType contains 'image/' or name contains '.svg') and trashed = false`);
-  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name)&pageSize=100&key=${apiKey}`;
+  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name,mimeType)&pageSize=100&key=${apiKey}`;
   try {
     const res = await fetch(url);
     const data = await res.json();
     driveQrVaultList = (data.files || []).map(f => ({
       id: f.id,
       title: f.name.replace(/\.(svg|png|jpg|jpeg|webp)$/i, ''),
-      img: `${G_API}/drive/v3/files/${f.id}?alt=media&key=${apiKey}`,
-      fallbackImg: 'https://lh3.' + 'googleusercontent.com' + '/d/' + f.id + '=w600'
+      mimeType: f.mimeType,
+      blobUrl: ''
     }));
     renderVault();
   } catch (e) {}
 }
 
-function toggleVaultItem(idx) { openVaultIndex = (openVaultIndex === idx) ? -1 : idx; renderVault(); }
+async function toggleVaultItem(idx) {
+  openVaultIndex = (openVaultIndex === idx) ? -1 : idx;
+  renderVault();
+
+  // ดึงภาพจริงด้วย fetch() เมื่อกดเปิดดู QR (ส่งสิทธิ์ API Key / Token ถูกต้อง 100%)
+  if (openVaultIndex !== -1 && driveQrVaultList[idx] && !driveQrVaultList[idx].blobUrl) {
+    const item = driveQrVaultList[idx];
+    const apiKey = SITE_CONFIG.googleDrive.apiKey;
+    const headers = accessToken ? { 'Authorization': 'Bearer ' + accessToken } : {};
+    const mediaUrl = accessToken
+      ? `${G_API}/drive/v3/files/${item.id}?alt=media`
+      : `${G_API}/drive/v3/files/${item.id}?alt=media&key=${apiKey}`;
+
+    try {
+      const res = await fetch(mediaUrl, { headers });
+      if (res.ok) {
+        const blob = await res.blob();
+        item.blobUrl = URL.createObjectURL(blob);
+        renderVault();
+      }
+    } catch (e) {}
+  }
+}
 
 function renderVault() {
   const kw = document.getElementById('vaultSearch').value.toLowerCase();
@@ -459,9 +482,14 @@ function renderVault() {
   driveQrVaultList.forEach((item, idx) => {
     if (!item.title.toLowerCase().includes(kw)) return;
     const isOpen = (openVaultIndex === idx);
-    list.innerHTML += `<div class="vault-drawer"><div class="vault-head" onclick="toggleVaultItem(${idx})"><span>📱 ${item.title}</span><span style="font-size:12px; color:#94a3b8;">${isOpen ? '▲ พับเก็บ' : '▼ กดแสดง QR'}</span></div><div class="vault-body ${isOpen ? '' : 'hidden'}"><img src="${item.img}" onerror="this.onerror=null; this.src='${item.fallbackImg}';" referrerpolicy="no-referrer" style="width:200px; height:200px; object-fit:contain; background:#fff; padding:8px; border-radius:8px;"><div style="margin-top:10px;"><button type="button" onclick="deleteVault('${item.id}', '${item.title}')" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR</button></div></div></div>`;
+    const imgHtml = item.blobUrl
+      ? `<img src="${item.blobUrl}" style="width:200px; height:200px; object-fit:contain; background:#fff; padding:8px; border-radius:8px;">`
+      : `<div style="width:200px; height:200px; background:#fff; color:#09090b; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:bold; margin:0 auto;">⏳ กำลังโหลด QR...</div>`;
+
+    list.innerHTML += `<div class="vault-drawer"><div class="vault-head" onclick="toggleVaultItem(${idx})"><span>📱 ${item.title}</span><span style="font-size:12px; color:#94a3b8;">${isOpen ? '▲ พับเก็บ' : '▼ กดแสดง QR'}</span></div><div class="vault-body ${isOpen ? '' : 'hidden'}">${imgHtml}<div style="margin-top:10px;"><button type="button" onclick="deleteVault('${item.id}', '${item.title}')" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR</button></div></div></div>`;
   });
 }
+
 
 
 async function addQrVault() {

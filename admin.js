@@ -436,14 +436,17 @@ async function loadQrVaultFromDrive() {
   if (!vaultId || !listEl) return;
 
   const q = encodeURIComponent(`'${vaultId}' in parents and (mimeType contains 'image/' or name contains '.svg') and trashed = false`);
-  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name,mimeType)&pageSize=100&key=${apiKey}`;
+  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name,mimeType,thumbnailLink)&pageSize=100&key=${apiKey}`;
+  const headers = accessToken ? { 'Authorization': 'Bearer ' + accessToken } : {};
+
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { headers });
     const data = await res.json();
     driveQrVaultList = (data.files || []).map(f => ({
       id: f.id,
       title: f.name.replace(/\.(svg|png|jpg|jpeg|webp)$/i, ''),
       mimeType: f.mimeType,
+      thumbUrl: f.thumbnailLink ? f.thumbnailLink.replace('=s220', '=s600') : '',
       blobUrl: ''
     }));
     renderVault();
@@ -454,7 +457,6 @@ async function toggleVaultItem(idx) {
   openVaultIndex = (openVaultIndex === idx) ? -1 : idx;
   renderVault();
 
-  // ดึงภาพจริงด้วย fetch() เมื่อกดเปิดดู QR (ส่งสิทธิ์ API Key / Token ถูกต้อง 100%)
   if (openVaultIndex !== -1 && driveQrVaultList[idx] && !driveQrVaultList[idx].blobUrl) {
     const item = driveQrVaultList[idx];
     const apiKey = SITE_CONFIG.googleDrive.apiKey;
@@ -469,10 +471,18 @@ async function toggleVaultItem(idx) {
         const blob = await res.blob();
         item.blobUrl = URL.createObjectURL(blob);
         renderVault();
+        return;
       }
     } catch (e) {}
+
+    // ถ้า fetch ติดสิทธิ์ ให้ใช้ลิงก์ภาพความละเอียดสูงจาก Drive API ทันที
+    if (item.thumbUrl) {
+      item.blobUrl = item.thumbUrl;
+      renderVault();
+    }
   }
 }
+
 
 function renderVault() {
   const kw = document.getElementById('vaultSearch').value.toLowerCase();

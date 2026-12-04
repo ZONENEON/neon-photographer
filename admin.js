@@ -69,15 +69,19 @@ function initGoogleAuth() {
     alert('กำลังดาวน์โหลดระบบล็อกอินของ Google กรุณารอ 3 วินาทีแล้วกดปุ่มใหม่อีกครั้งครับ');
     return false;
   }
-    if (!tokenClient) {
+      if (!tokenClient) {
     tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: SITE_CONFIG.googleDrive.clientId,
       scope: G_API + '/auth/drive',
       callback: (resp) => {
         if (resp.access_token) {
           accessToken = resp.access_token;
-          document.getElementById('authBtn').textContent = '✅ เชื่อมต่อ Drive แล้ว';
-          document.getElementById('authBtn').style.background = '#10b981';
+          // บันทึก Token และเวลาหมดอายุ (เผื่อไว้ 50 นาที) ลง localStorage
+          const expiryTime = Date.now() + (50 * 60 * 1000);
+          localStorage.setItem('neon_drive_token', accessToken);
+          localStorage.setItem('neon_drive_token_expiry', expiryTime.toString());
+
+          setDriveConnectedUI();
           log('เชื่อมต่อ Google Drive สำเร็จ! กำลังดึงรายการงาน...');
           loadEventsIntoDrawer();
           checkDriveStorageQuota();
@@ -86,14 +90,36 @@ function initGoogleAuth() {
       }
     });
   }
+
   return true;
+}
+
+function setDriveConnectedUI() {
+  const btn = document.getElementById('authBtn');
+  if (btn) {
+    btn.textContent = '✅ เชื่อมต่อ Drive แล้ว';
+    btn.style.background = '#10b981';
+  }
 }
 
 window.onload = () => {
   loadQrVaultFromDrive();
   renderPresetDropdown();
   setTimeout(initGoogleAuth, 1500);
+
+  // เช็กว่ามี Token เดิมที่ยังไม่หมดอายุค้างอยู่หรือไม่ (หากสลับมาจากหน้าบ้านจะต่อติดทันที)
+  const savedToken = localStorage.getItem('neon_drive_token');
+  const expiry = parseInt(localStorage.getItem('neon_drive_token_expiry') || '0');
+  if (savedToken && Date.now() < expiry) {
+    accessToken = savedToken;
+    setDriveConnectedUI();
+    log('🔄 กู้คืนการเชื่อมต่อ Google Drive อัตโนมัติสำเร็จ');
+    loadEventsIntoDrawer();
+    checkDriveStorageQuota();
+    loadManageFolders();
+  }
 };
+
 
 function connectGoogleDrive() {
   if (initGoogleAuth() && tokenClient) {

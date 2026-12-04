@@ -263,7 +263,7 @@ html:not(.dark) .lab-neon-pulse {
     <div style="display:flex; gap:8px;">
       <button type="button" id="authBtn" class="btn" onclick="connectGoogleDrive()">🔗 เชื่อมต่อ Google Drive</button>
       <a href="index.html" class="btn-out">← หน้าเว็บหลัก</a>
-      <button type="button" class="btn btn-red" onclick="localStorage.removeItem('neon_admin_logged_in'); location.reload();">🔒 ออกจากระบบ</button>
+      <button type="button" class="btn btn-red" onclick="localStorage.removeItem('neon_admin_logged_in'); localStorage.removeItem('neon_drive_token'); localStorage.removeItem('neon_drive_token_expiry'); location.reload();">🔒 ออกจากระบบ</button>
     </div>
   </div>
 
@@ -476,7 +476,7 @@ html:not(.dark) .lab-neon-pulse {
 </div>
 
 <script src="config.js"></script>
-<script src="admin.js?v=9"></script>
+<script src="admin.js?v=10"></script>
 </body>
 </html>
 

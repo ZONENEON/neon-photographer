@@ -431,21 +431,38 @@ async function uploadOriginalFile(file, fileName, targetFolderId, albumTag) {
 
 async function loadQrVaultFromDrive() {
   const vaultId = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.qrVaultFolderId : '';
+  const apiKey = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG.googleDrive.apiKey : '';
   const listEl = document.getElementById('vaultList');
   if (!vaultId || !listEl) return;
   const q = encodeURIComponent(`'${vaultId}' in parents and (mimeType contains 'image/' or name contains '.svg') and trashed = false`);
-  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name)&pageSize=100&key=${SITE_CONFIG.googleDrive.apiKey}`;
+  const url = `${G_API}/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name)&pageSize=100&key=${apiKey}`;
   try {
     const res = await fetch(url);
     const data = await res.json();
     driveQrVaultList = (data.files || []).map(f => ({
       id: f.id,
       title: f.name.replace(/\.(svg|png|jpg|jpeg|webp)$/i, ''),
-      img: 'https://drive.' + 'google.com' + '/thumbnail?id=' + f.id + '&sz=w600'
+      img: `${G_API}/drive/v3/files/${f.id}?alt=media&key=${apiKey}`,
+      fallbackImg: 'https://lh3.' + 'googleusercontent.com' + '/d/' + f.id + '=w600'
     }));
     renderVault();
   } catch (e) {}
 }
+
+function toggleVaultItem(idx) { openVaultIndex = (openVaultIndex === idx) ? -1 : idx; renderVault(); }
+
+function renderVault() {
+  const kw = document.getElementById('vaultSearch').value.toLowerCase();
+  const list = document.getElementById('vaultList');
+  if (!list) return;
+  list.innerHTML = '';
+  driveQrVaultList.forEach((item, idx) => {
+    if (!item.title.toLowerCase().includes(kw)) return;
+    const isOpen = (openVaultIndex === idx);
+    list.innerHTML += `<div class="vault-drawer"><div class="vault-head" onclick="toggleVaultItem(${idx})"><span>📱 ${item.title}</span><span style="font-size:12px; color:#94a3b8;">${isOpen ? '▲ พับเก็บ' : '▼ กดแสดง QR'}</span></div><div class="vault-body ${isOpen ? '' : 'hidden'}"><img src="${item.img}" onerror="this.onerror=null; this.src='${item.fallbackImg}';" referrerpolicy="no-referrer" style="width:200px; height:200px; object-fit:contain; background:#fff; padding:8px; border-radius:8px;"><div style="margin-top:10px;"><button type="button" onclick="deleteVault('${item.id}', '${item.title}')" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR</button></div></div></div>`;
+  });
+}
+
 
 async function addQrVault() {
   if (!accessToken) return alert('⚠️ กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนครับ');

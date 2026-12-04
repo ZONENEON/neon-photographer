@@ -448,23 +448,51 @@ async function loadQrVaultFromDrive() {
 }
 
 async function addQrVault() {
-  if (!accessToken) return alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนครับ');
+  if (!accessToken) return alert('⚠️ กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนครับ');
   const title = document.getElementById('vaultName').value.trim();
-  const file = document.getElementById('vaultFile').files.at(0);
-  if (!title || !file) return alert('กรุณาใส่ชื่อและเลือกรูป QR Code ครับ');
-  const vaultId = SITE_CONFIG.googleDrive.qrVaultFolderId;
-  const ext = file.name.split('.').pop() || 'png';
-  const form = new FormData();
-  form.append('metadata', new Blob([JSON.stringify({ name: `${title}.${ext}`, parents: [vaultId] })], { type: 'application/json' }));
-  form.append('file', file);
-  const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form });
-  const data = await res.json();
-  if (data.id) {
-    await fetch(G_API + '/drive/v3/files/' + data.id + '/permissions', { method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
-    document.getElementById('vaultName').value = '';
-    document.getElementById('vaultFile').value = '';
-    openVaultIndex = -1;
-    loadQrVaultFromDrive();
+  const fileInput = document.getElementById('vaultFile');
+  const file = (fileInput && fileInput.files && fileInput.files.length > 0) ? fileInput.files[0] : null;
+  if (!title || !file) return alert('⚠️ กรุณาใส่ชื่อและเลือกรูป QR Code ครับ');
+
+  const btn = event.target;
+  const oldText = btn.textContent;
+  btn.textContent = '⏳ กำลังอัปโหลด...';
+  btn.disabled = true;
+
+  try {
+    const vaultId = SITE_CONFIG.googleDrive.qrVaultFolderId;
+    const ext = file.name.split('.').pop() || 'png';
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify({ name: `${title}.${ext}`, parents: [vaultId] })], { type: 'application/json' }));
+    form.append('file', file);
+
+    const res = await fetch(G_API + '/upload/drive/v3/files?uploadType=multipart', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + accessToken },
+      body: form
+    });
+    const data = await res.json();
+
+    if (data.id) {
+      await fetch(G_API + '/drive/v3/files/' + data.id + '/permissions', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'reader', type: 'anyone' })
+      });
+      document.getElementById('vaultName').value = '';
+      fileInput.value = '';
+      openVaultIndex = -1;
+      log(`✅ เพิ่ม QR Code "${title}" เข้าคลังสำเร็จ!`);
+      alert(`✅ เพิ่ม QR Code "${title}" เข้าคลังเรียบร้อย!`);
+      loadQrVaultFromDrive();
+    } else {
+      alert('❌ อัปโหลดไม่สำเร็จ: ' + (data.error ? data.error.message : 'กรุณากดเชื่อมต่อ Google Drive ใหม่อีกครั้ง'));
+    }
+  } catch (err) {
+    alert('เกิดข้อผิดพลาด: ' + err.message);
+  } finally {
+    btn.textContent = oldText;
+    btn.disabled = false;
   }
 }
 

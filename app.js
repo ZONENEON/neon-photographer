@@ -111,12 +111,11 @@ async function fetchAllEvents() {
 
   try {
     const q = encodeURIComponent(`'${rootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-    const url = `https://googleapis.com{q}&orderBy=createdTime desc&fields=files(id,name)&pageSize=50&key=${apiKey}`;
+    const url = `${G_DRIVE_API}/files?q=${q}&orderBy=createdTime desc&fields=files(id,name)&pageSize=50&key=${apiKey}`;
     const res = await fetch(url);
     const data = await res.json();
     const events = data.files || [];
 
-    // ตรวจสอบว่า selectedEventId เดิมยังมีอยู่ในรายการงานปัจจุบันหรือไม่
     if (events.length > 0 && (!selectedEventId || !events.some(e => e.id === selectedEventId))) {
       selectedEventId = events[0].id;
     }
@@ -127,7 +126,7 @@ async function fetchAllEvents() {
     let albums = [];
     if (selectedEventId) {
       const qSub = encodeURIComponent(`'${selectedEventId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-      const urlSub = `https://googleapis.com{qSub}&orderBy=name&fields=files(id,name)&pageSize=100&key=${apiKey}`;
+      const urlSub = `${G_DRIVE_API}/files?q=${qSub}&orderBy=name&fields=files(id,name)&pageSize=100&key=${apiKey}`;
       const resSub = await fetch(urlSub);
       const dataSub = await resSub.json();
       albums = dataSub.files || [];

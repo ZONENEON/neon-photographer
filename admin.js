@@ -541,20 +541,6 @@ async function addQrVault() {
   }
 }
 
-function toggleVaultItem(idx) { openVaultIndex = (openVaultIndex === idx) ? -1 : idx; renderVault(); }
-
-function renderVault() {
-  const kw = document.getElementById('vaultSearch').value.toLowerCase();
-  const list = document.getElementById('vaultList');
-  if (!list) return;
-  list.innerHTML = '';
-  driveQrVaultList.forEach((item, idx) => {
-    if (!item.title.toLowerCase().includes(kw)) return;
-    const isOpen = (openVaultIndex === idx);
-    list.innerHTML += `<div class="vault-drawer"><div class="vault-head" onclick="toggleVaultItem(${idx})"><span>📱 ${item.title}</span><span style="font-size:12px; color:#94a3b8;">${isOpen ? '▲ พับเก็บ' : '▼ กดแสดง QR'}</span></div><div class="vault-body ${isOpen ? '' : 'hidden'}"><img src="${item.img}" referrerpolicy="no-referrer" style="width:200px; height:200px; object-fit:contain; background:#fff; padding:8px; border-radius:8px;"><div style="margin-top:10px;"><button type="button" onclick="deleteVault('${item.id}', '${item.title}')" style="background:none; border:1px solid #ef4444; color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer;">🗑️ ลบ QR</button></div></div></div>`;
-  });
-}
-
 async function deleteVault(fileId, title) {
   if (!accessToken || !confirm(`ลบ QR "${title}" ออกจาก Drive?`)) return;
   await fetch(G_API + '/drive/v3/files/' + fileId, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + accessToken } });

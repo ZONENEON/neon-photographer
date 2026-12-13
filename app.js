@@ -177,13 +177,19 @@ function slideEvents(direction) {
 }
 
 function slideAlbums(direction) {
-  const track = document.getElementById('albumSliderTrack');
+  const track = document.getElementById('albumSliderTrack') || document.querySelector('.neon-square-grid');
   if (track) track.scrollBy({ left: direction * (track.clientWidth * 0.85), behavior: 'smooth' });
 }
 
 function filterAlbums() {
   const kw = document.getElementById('albumSearchInput').value.toLowerCase();
   const container = document.getElementById('albumListContainer');
+  if (!container) return;
+
+  // จำตำแหน่งที่ผู้ใช้เลื่อนแถบชื่องานค้างไว้ ไม่ให้เด้งกลับเวลาระบบรีเฟรชอัตโนมัติ
+  const oldEventTrack = document.getElementById('eventScrollTrack');
+  const savedEventScroll = oldEventTrack ? oldEventTrack.scrollLeft : 0;
+
   container.style.display = 'block';
 
   let html = `<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
@@ -209,7 +215,7 @@ function filterAlbums() {
   if (filtered.length === 0) {
     html += `<div style="font-size:13px; color:var(--sub); padding:12px 0;">ไม่พบอัลบั้มลูกค้าในงานนี้</div>`;
   } else {
-        html += `<div class="neon-square-grid">`;
+    html += `<div id="albumSliderTrack" class="neon-square-grid">`;
     html += filtered.map(album => {
       const driveUrl = 'https://drive.' + 'google.com' + '/drive/folders/' + album.id;
       return `<div class="box">
@@ -219,10 +225,17 @@ function filterAlbums() {
       </div>`;
     }).join('');
     html += `</div>`;
-
   }
+
   container.innerHTML = html;
+
+  // คืนตำแหน่งการเลื่อนของแถบชื่องานให้เหมือนเดิมทันที
+  const newEventTrack = document.getElementById('eventScrollTrack');
+  if (newEventTrack && savedEventScroll > 0) {
+    newEventTrack.scrollLeft = savedEventScroll;
+  }
 }
+
 
 function updateNavLogo() {
   const logoImg = document.getElementById('navLogoImg');

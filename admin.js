@@ -258,8 +258,32 @@ async function onSelectEventDrawer() {
 }
 
 function confirmSelectOldCustomer() {
+  const eventSel = document.getElementById('eventDrawerSelect');
   const custSel = document.getElementById('customerDrawerSelect');
-  if (!custSel.value) return alert('กรุณาเลือกชื่อลูกค้าจากลิ้นชักก่อนครับ');
+
+  // 1. บังคับเลือกอย่างน้อย "ชื่องานอีเวนต์"
+  if (!eventSel || !eventSel.value) {
+    return alert('⚠️ กรุณาเลือกชื่องานอีเวนต์จากลิ้นชักก่อนครับ');
+  }
+
+  // 2. กรณีเลือกแค่งานอีเวนต์ (ยังไม่เลือกชื่อลูกค้า -> เพื่อเตรียมพิมพ์ชื่อลูกค้าใหม่)
+  if (!custSel || !custSel.value) {
+    currentCustomerFolderId = '';
+    currentCustomerName = '';
+    document.getElementById('customerQrBox')?.classList.add('hidden');
+    toggleQrDrawer('masterQrBody', 'masterQrArrow', true); // เปิด Master QR ของงานหลักให้เห็นชัดๆ
+
+    const newCustInput = document.getElementById('customerNameInput');
+    if (newCustInput) {
+      newCustInput.focus(); // เด้งไปรอที่ช่องพิมพ์ชื่อลูกค้าใหม่ทันที
+    }
+
+    log(`✅ ยืนยันเข้างาน "${masterFolderName}" เรียบร้อย — พิมพ์ชื่อลูกค้าใหม่ได้เลย`);
+    showAdminToast(`✅ ยืนยันงาน "${masterFolderName}" แล้ว! พิมพ์ชื่อลูกค้าใหม่ได้เลย`);
+    return;
+  }
+
+  // 3. กรณีเลือกทั้งงานอีเวนต์ + เลือกชื่อลูกค้าเดิมที่มีอยู่แล้ว
   currentCustomerFolderId = custSel.value;
   currentCustomerName = custSel.options[custSel.selectedIndex].text;
   toggleQrDrawer('masterQrBody', 'masterQrArrow', false);
@@ -270,8 +294,10 @@ function confirmSelectOldCustomer() {
   document.getElementById('customerQrBox').classList.remove('hidden');
   toggleQrDrawer('customerQrBody', 'customerQrArrow', true);
   log(`✅ ยืนยันอัลบั้ม "${currentCustomerName}" -> เปิด QR Code และพร้อมรับรูปเข้าโฟลเดอร์นี้แล้ว`);
+  showAdminToast(`✅ เลือกอัลบั้ม "${currentCustomerName}" เรียบร้อย!`);
   broadcastActiveQueue(masterFolderId, masterFolderName, currentCustomerFolderId, currentCustomerName);
 }
+
 
 async function createDriveFolder(name, parentId = null) {
   if (!accessToken) { alert('กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนครับ'); return null; }
@@ -292,52 +318,104 @@ async function createDriveFolder(name, parentId = null) {
   return folder.id;
 }
 
+// ป๊อปอัปแจ้งเตือนแบบลอยด้านบนจอ (Toast Notification) ไม่ต้องคอยกด OK แต่เห็นชัดเจน
+function showAdminToast(msg, isError = false) {
+  let toast = document.getElementById('neonAdminToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'neonAdminToast';
+    toast.style.cssText = 'position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:99999; padding:12px 22px; border-radius:10px; font-weight:bold; font-size:14px; box-shadow:0 8px 25px rgba(0,0,0,0.6); transition:opacity 0.25s ease; pointer-events:none; text-align:center; max-width:90vw;';
+    document.body.appendChild(toast);
+  }
+  toast.style.background = isError ? '#ef4444' : '#00f0ff';
+  toast.style.color = isError ? '#ffffff' : '#05070c';
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
+}
+
+let isCreatingFolder = false; // ตัวล็อกกันกดเบิ้ล 100%
+
 async function createMasterEvent() {
-  const name = document.getElementById('eventNameInput').value.trim();
-  if (!name) return alert('กรุณาตั้งชื่อโฟลเดอร์งานหลักก่อนครับ');
-  const rootId = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.googleDrive.rootEventsFolderId) ? SITE_CONFIG.googleDrive.rootEventsFolderId : null;
-  const id = await createDriveFolder(name, rootId);
-  if (id) {
-    masterFolderId = id;
-    masterFolderName = name;
-    localStorage.setItem('neon_master_folder_id', id);
-    localStorage.setItem('neon_master_folder_name', name);
-    queueNumber = 1;
-    localStorage.setItem('neon_queue_num', '1');
-    currentCustomerFolderId = '';
-    document.getElementById('customerQrBox').classList.add('hidden');
-    const url = 'https://drive.' + 'google.com' + '/drive/folders/' + id;
-    document.getElementById('masterEventTitle').textContent = `งานหลักปัจจุบัน: ${name}`;
-    document.getElementById('masterQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(url);
-    document.getElementById('masterQrBox').classList.remove('hidden');
-    toggleQrDrawer('masterQrBody', 'masterQrArrow', true);
-    document.getElementById('eventNameInput').value = '';
-    log(`✅ สร้างโฟลเดอร์งานหลักสำเร็จ: ${name}`);
-    loadEventsIntoDrawer();
+  if (isCreatingFolder) return;
+  const nameInput = document.getElementById('eventNameInput');
+  const name = nameInput.value.trim();
+  if (!name) return alert('⚠️ กรุณาตั้งชื่อโฟลเดอร์งานหลักก่อนครับ');
+
+  const btn = event?.target;
+  const oldText = btn ? btn.textContent : '';
+  isCreatingFolder = true;
+  if (btn) { btn.textContent = '⏳ กำลังสร้างงาน...'; btn.disabled = true; btn.style.opacity = '0.6'; }
+  showAdminToast('⏳ กำลังสร้างโฟลเดอร์งานหลักบน Google Drive...');
+
+  try {
+    const rootId = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.googleDrive.rootEventsFolderId) ? SITE_CONFIG.googleDrive.rootEventsFolderId : null;
+    const id = await createDriveFolder(name, rootId);
+    if (id) {
+      masterFolderId = id;
+      masterFolderName = name;
+      localStorage.setItem('neon_master_folder_id', id);
+      localStorage.setItem('neon_master_folder_name', name);
+      queueNumber = 1;
+      localStorage.setItem('neon_queue_num', '1');
+      currentCustomerFolderId = '';
+      document.getElementById('customerQrBox').classList.add('hidden');
+      const url = 'https://drive.' + 'google.com' + '/drive/folders/' + id;
+      document.getElementById('masterEventTitle').textContent = `งานหลักปัจจุบัน: ${name}`;
+      document.getElementById('masterQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(url);
+      document.getElementById('masterQrBox').classList.remove('hidden');
+      toggleQrDrawer('masterQrBody', 'masterQrArrow', true);
+      nameInput.value = '';
+      log(`✅ สร้างโฟลเดอร์งานหลักสำเร็จ: ${name}`);
+      showAdminToast(`✅ สร้างงานหลัก "${name}" เรียบร้อย!`);
+      await loadEventsIntoDrawer();
+    }
+  } finally {
+    isCreatingFolder = false;
+    if (btn) { btn.textContent = oldText; btn.disabled = false; btn.style.opacity = '1'; }
   }
 }
 
 async function createCustomerFolder() {
+  if (isCreatingFolder) return;
+  if (!accessToken) return alert('⚠️ กรุณากดปุ่ม "🔗 เชื่อมต่อ Google Drive" มุมบนขวาก่อนครับ');
   if (!masterFolderId) return alert('⚠️ กรุณาเลือกงานจากลิ้นชัก หรือสร้างงานหลักใหม่ก่อนครับ');
-  const name = document.getElementById('customerNameInput').value.trim();
-  if (!name) return alert('กรุณาพิมพ์ชื่อลูกค้าก่อนครับ');
-  const formattedName = String(queueNumber).padStart(2, '0') + '_' + name;
-  const id = await createDriveFolder(formattedName, masterFolderId);
-  if (id) {
-    queueNumber++;
-    localStorage.setItem('neon_queue_num', queueNumber);
-    currentCustomerFolderId = id;
-    currentCustomerName = formattedName;
-    toggleQrDrawer('masterQrBody', 'masterQrArrow', false);
-    const url = 'https://drive.' + 'google.com' + '/drive/folders/' + id;
-    document.getElementById('activeCustomerTitle').textContent = `อัลบั้มปัจจุบัน: ${formattedName}`;
-    document.getElementById('customerQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
-    document.getElementById('customerQrBox').classList.remove('hidden');
-    toggleQrDrawer('customerQrBody', 'customerQrArrow', true);
-    document.getElementById('customerNameInput').value = '';
-    log(`✅ พร้อมรับรูปสำหรับ "${formattedName}"`);
-    broadcastActiveQueue(masterFolderId, masterFolderName, id, formattedName);
-    onSelectEventDrawer();
+
+  const nameInput = document.getElementById('customerNameInput');
+  const name = nameInput.value.trim();
+  if (!name) return alert('⚠️ กรุณาพิมพ์ชื่อลูกค้าก่อนครับ');
+
+  const btn = event?.target;
+  const oldText = btn ? btn.textContent : '';
+  isCreatingFolder = true;
+  if (btn) { btn.textContent = '⏳ กำลังสร้าง & เจน QR...'; btn.disabled = true; btn.style.opacity = '0.6'; }
+  showAdminToast(`⏳ กำลังสร้างอัลบั้ม "${name}" และสร้าง QR Code...`);
+
+  try {
+    const formattedName = String(queueNumber).padStart(2, '0') + '_' + name;
+    const id = await createDriveFolder(formattedName, masterFolderId);
+    if (id) {
+      queueNumber++;
+      localStorage.setItem('neon_queue_num', queueNumber);
+      currentCustomerFolderId = id;
+      currentCustomerName = formattedName;
+      toggleQrDrawer('masterQrBody', 'masterQrArrow', false);
+      const url = 'https://drive.' + 'google.com' + '/drive/folders/' + id;
+      document.getElementById('activeCustomerTitle').textContent = `อัลบั้มปัจจุบัน: ${formattedName}`;
+      document.getElementById('customerQrImg').src = 'https://api.' + 'qrserver.com' + '/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
+      document.getElementById('customerQrBox').classList.remove('hidden');
+      toggleQrDrawer('customerQrBody', 'customerQrArrow', true);
+      nameInput.value = '';
+      log(`✅ พร้อมรับรูปสำหรับ "${formattedName}"`);
+      showAdminToast(`✅ สร้างอัลบั้ม "${formattedName}" และเจน QR สำเร็จ!`);
+      await broadcastActiveQueue(masterFolderId, masterFolderName, id, formattedName);
+      await onSelectEventDrawer();
+    }
+  } finally {
+    isCreatingFolder = false;
+    if (btn) { btn.textContent = oldText; btn.disabled = false; btn.style.opacity = '1'; }
   }
 }
 
